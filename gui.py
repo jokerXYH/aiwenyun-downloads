@@ -64,6 +64,19 @@ MONO = 'Consolas'
 UPDATE_BUTTON_TEXT = '一键更新'
 
 
+def update_notice_text(payload) -> str:
+    """主页更新提示文案；无需更新或检查失败时返回空串。"""
+
+    if not isinstance(payload, dict) or payload.get('status') != 'update':
+        return ''
+    latest = str(payload.get('latest') or '').strip()
+    if not latest:
+        return ''
+    current = str(payload.get('current') or APP_VERSION).strip()
+    return ('发现新版本 v%s（当前 v%s），可在「设置」中一键更新。'
+            % (latest, current))
+
+
 # 方向：安静的课堂工具。表面用带一点纸张暖度的中性灰，绿色只留给
 # 主操作、选中状态和进度；彩色面积集中到“班级分组列表”和“导出进度”
 # 两个内容时刻，不再让标签/按钮抢戏。
@@ -898,6 +911,10 @@ class App:
         self._check_refreshers: list = []
         self._settings_window = None
         self.settings_update_status = StringVar(value='')
+        self.home_update_notice = StringVar(master=self.root, value='')
+        self.home_update_banner = None
+        self._home_update_before = None
+        self._startup_update_busy = False
         self.update_button = None
         self._apply_window_geometry()
         self.root.configure(bg=BG)
@@ -992,6 +1009,7 @@ class App:
         self.root.after(80, self._drain_queue)
         self.root.after(500, self._tick_progress)
         self.root.after(280, self._start_client_scan)
+        self.root.after(1200, self._start_startup_update_check)
         self.root.bind('<Control-Key-1>',
                        lambda _e: self._switch_view('invite'))
         self.root.bind('<Control-Key-2>',
@@ -2032,8 +2050,16 @@ class App:
 
         invite_outer, invite = self._card(invite_view, padding=self.px(24))
         invite_outer.grid(row=0, column=0, sticky='ew')
+        self.home_update_banner = ttk.Frame(
+            invite, style='Surface.TFrame',
+            padding=(self.px(14), self.px(10)))
+        ttk.Label(
+            self.home_update_banner, textvariable=self.home_update_notice,
+            style='SurfaceHint.TLabel', justify=LEFT,
+            wraplength=self.px(900)).pack(anchor='w')
         invite_grid = ttk.Frame(invite, style='Card.TFrame')
         invite_grid.pack(fill=BOTH, expand=True)
+        self._home_update_before = invite_grid
         invite_grid.columnconfigure(0, weight=1, minsize=self.px(440))
         invite_grid.columnconfigure(1, weight=0, minsize=self.px(420))
 
@@ -3378,6 +3404,8 @@ class App:
                     self._refresh_feedback_state()
                 elif kind == 'update_checked':
                     self._finish_update_check(payload)
+                elif kind == 'startup_update_checked':
+                    self._finish_startup_update_check(payload)
                 elif kind == 'update_progress':
                     self._on_update_progress(payload)
                 elif kind == 'update_ready':
@@ -4416,6 +4444,39 @@ class App:
         self.worker = threading.Thread(
             target=self._update_check_work, daemon=True)
         self.worker.start()
+
+    def _start_startup_update_check(self) -> None:
+        """启动时静默检查更新；结果只更新主页提示，不弹窗。"""
+
+        if self._startup_update_busy:
+            return
+        self._startup_update_busy = True
+        threading.Thread(target=self._startup_update_work, daemon=True).start()
+
+    def _startup_update_work(self) -> None:
+        try:
+            result = check_for_update(APP_VERSION)
+        except Exception as error:  # noqa: BLE001
+            result = {
+                'status': 'error',
+                'current': APP_VERSION,
+                'message': str(error),
+            }
+        self._post('startup_update_checked', result)
+
+    def _finish_startup_update_check(self, payload) -> None:
+        self._startup_update_busy = False
+        text = update_notice_text(payload)
+        self.home_update_notice.set(text)
+        banner = self.home_update_banner
+        if banner is None:
+            return
+        if text:
+            if not banner.winfo_manager():
+                banner.pack(fill=X, pady=(0, self.px(12)),
+                            before=self._home_update_before)
+        elif banner.winfo_manager():
+            banner.pack_forget()
 
     def _update_check_work(self) -> None:
         try:

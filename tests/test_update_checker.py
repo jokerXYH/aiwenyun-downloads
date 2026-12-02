@@ -8,8 +8,22 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from config import UPDATE_URL
+from gui import update_notice_text
 from update_checker import (UpdateError, check_for_update, is_newer,
                             parse_update_payload)
+
+
+class HomeNoticeTests(unittest.TestCase):
+    def test_only_update_payload_shows_notice(self):
+        self.assertIn(
+            'v2.3.10',
+            update_notice_text({
+                'status': 'update', 'latest': '2.3.10', 'current': '2.3.9'}))
+        self.assertEqual(
+            update_notice_text({'status': 'latest', 'current': '2.3.9'}), '')
+        self.assertEqual(
+            update_notice_text({'status': 'error', 'message': 'offline'}), '')
+        self.assertEqual(update_notice_text({'status': 'update'}), '')
 
 
 class PayloadTests(unittest.TestCase):
