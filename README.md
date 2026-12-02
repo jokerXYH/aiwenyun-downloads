@@ -1,4 +1,4 @@
-# 爱问云集成工具 2.3.11
+# 爱问云集成工具 2.3.12
 
 Windows / macOS 下载与源码。用于读取本机已登录的爱问云客户端，导出实时课堂邀请码 Excel、板书 PDF 和历史课堂专注度反馈 CSV。
 
@@ -15,6 +15,12 @@ Windows / macOS 下载与源码。用于读取本机已登录的爱问云客户�
 | macOS Intel | `aiwenyun-tools-macos-x64.zip` |
 
 每个 Release 同时提供 `.sha256` 校验文件。
+
+## 2.3.12 更新
+
+- 修复 2.3.11 安装包把构建机临时路径写进 exe，导致部分用户
+  启动时提示 `Failed to load Python DLL ... python312.dll` 的问题。
+- 运行目录改为运行时展开的 `%TEMP%\aiwenyun-2.3.12`，不再依赖构建机路径。
 
 ## 2.3.11 更新
 
