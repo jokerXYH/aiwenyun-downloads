@@ -159,6 +159,16 @@ xattr -dr com.apple.quarantine "/Applications/爱问云集成工具.app"
 
 ## 6. 本次发布记录
 
+### v2.3.12 · 2026-12-02
+
+- tag：`v2.3.12`（发布提交 `5f90fc9`）。
+- 内容：修复 2.3.11 Windows 包把构建机临时路径写死进 exe，导致部分电脑启动报 `Failed to load Python DLL ... python312.dll` 的问题；运行目录改为运行时展开的 `%TEMP%\aiwenyun-2.3.12`。更新器增加 8 秒启动检测、失败重试、旧备份 mtime 保留和失败后恢复重启旧版本。
+- 验证：264 项单测 + 22 个子测试通过；Windows 包 `--version-file` 返回 `2.3.12`，smoke/ssl 退出码 0；CI 包内嵌 `%TEMP%\aiwenyun-2.3.12` 字面量，换 TEMP 目录启动验证成功；2.3.5 → 2.3.12 替换启动成功。
+- 构建/发布：`build-release.yml` run `46806284271` **success**（Publish 首次失败，重跑后成功）。
+- Release 资产：Windows `21,673,712B` / `014f1e4c...`；macOS arm64 `17,989,385B` / `44ef7b6f...`；macOS x64 `19,402,365B` / `a2787a30...`。
+- 镜像：`mirror-aiwenyun.yml` run `46807176297` **success**；站点：`deploy.yml` run `46807470015` **success**，页面 v2.3.12。
+- 注意：`v2.3.11` 的 Windows 包受构建机路径影响，已标注为不推荐并直接由 v2.3.12 替代。
+
 ### v2.3.10 · 2026-12-02
 
 - tag：`v2.3.10`（发布提交 `b299141`）。
