@@ -17,6 +17,7 @@ from feedback_export import (ATTEND_PATH, COMPONENT_ORDER, CONSOLIDATION,
                              feedback_class_label, feedback_component_name,
                              homework_kind, homework_lesson,
                              parse_lesson_number, write_feedback_csv)
+from homework_export import HOMEWORK_STATISTICS_PATH
 
 
 def make_student(name, login, uid, group, sign=0, total=0):
@@ -97,6 +98,14 @@ class FakeSession:
             return {'code': 0, 'obj': {
                 'zuoyeInfo': {'id': 'zy1'},
                 'studentZuoyeInfo': [
+                    {'studentName': '36673张三', 'studentLoginName': 's1',
+                     'status': 11, 'score': 80},
+                ],
+            }}
+        if path == HOMEWORK_STATISTICS_PATH:
+            return {'code': 0, 'obj': {
+                'total': 1,
+                'list': [
                     {'studentName': '36673张三', 'studentLoginName': 's1',
                      'status': 11, 'score': 80},
                 ],

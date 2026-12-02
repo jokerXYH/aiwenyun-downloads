@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release tag, e.g. v2.3.8'
+        description: 'Release tag, e.g. v2.3.9'
         required: true
-        default: 'v2.3.8'
+        default: 'v2.3.9'
   push:
     tags:
       - 'v*'

@@ -15,8 +15,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from homework_export import (CSV_HEADER, HomeworkCancelled, class_short_name,
-                             fetch_homeworks, statistics_filename,
-                             statistics_status,
+                             fetch_homeworks, fetch_scores,
+                             statistics_filename, statistics_status,
                              group_homeworks, homework_group, homework_time,
                              homework_title, ordered_groups, safe_filename,
                              score_rows, split_student_name, status_label,
@@ -224,6 +224,32 @@ class FetchHomeworksTests(unittest.TestCase):
         event.set()
         with self.assertRaises(HomeworkCancelled):
             fetch_homeworks(FakeSession([]), 0, 0, cancel_event=event)
+
+
+class FetchScoresTests(unittest.TestCase):
+    def test_statistics_endpoint_is_normalized_for_csv(self):
+        calls = []
+
+        class Session:
+            def post(self, path, payload):
+                calls.append((path, payload))
+                return {'code': 0, 'obj': {'total': 1, 'list': [{
+                    'studentName': '36673张三', 'studentLoginName': 'u1',
+                    'status': 99, 'tijiaoDuration': 1, 'score': 80,
+                    'correctNum': 4, 'errNum': 0, 'grade': '-',
+                    'gradeScore': 0, 'gradeRevScore': -1, 'comment': '评语',
+                    'dingzhengNum': 0,
+                }]}}
+
+        data = fetch_scores(Session(), 'zy1')
+        self.assertEqual(len(data['students']), 1)
+        row = data['students'][0]
+        self.assertEqual(row['accuracy'], 100)
+        self.assertEqual(row['grade_score'], 0)
+        self.assertEqual(row['grade_revision_score'], '')
+        self.assertEqual(row['dingzhengNum'], '')
+        self.assertEqual(row['errNum'], '')
+        self.assertEqual(calls[0][1]['pageStart'], 0)
 
 
 class WriteCsvTests(unittest.TestCase):

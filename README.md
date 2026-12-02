@@ -1,4 +1,4 @@
-# 爱问云集成工具 2.3.8
+# 爱问云集成工具 2.3.9
 
 Windows / macOS 下载与源码。用于读取本机已登录的爱问云客户端，导出实时课堂邀请码 Excel、板书 PDF 和历史课堂专注度反馈 CSV。
 
@@ -15,6 +15,13 @@ Windows / macOS 下载与源码。用于读取本机已登录的爱问云客户�
 | macOS Intel | `aiwenyun-tools-macos-x64.zip` |
 
 每个 Release 同时提供 `.sha256` 校验文件。
+
+## 2.3.9 更新
+
+- 修复反馈导出与作业导出中作业成绩读取失败（平台旧接口返回 `code=7`）：
+  改用教师端成绩页的 `homework/zuoye/statistics/stu/homework/list` 接口，
+  并保留旧接口回退。
+- 成绩超过 100 人时自动翻页，不再只取第一页。
 
 ## 2.3.7 更新
 

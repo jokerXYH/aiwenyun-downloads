@@ -21,13 +21,16 @@ from pathlib import Path
 from typing import Any, Callable
 
 from banshu_export import sanitize
-from net import ApiSession, TokenExpired
+from net import ApiError, ApiSession, TokenExpired
 
 HOMEWORK_LIST_PATH = 'homework/zuoyeDaka/teacherListWithDaka'
+# 教师端成绩页已改用 statistics 接口；旧 servlet 现在返回 code=7。
+HOMEWORK_STATISTICS_PATH = 'homework/zuoye/statistics/stu/homework/list'
 HOMEWORK_SCORES_PATH = 'yxt/servlet/zuoye/getAllZuoyesByZuoyeIdNew'
 
 PAGE_LIMIT = 20                 # 服务端每页最多给 20 条
 MAX_PAGES = 300                 # 兜底：一次最多翻 300 页（6000 个作业框）
+SCORE_PAGE_SIZE = 100           # 成绩页每页最多 100 名学生
 UNCLASSIFIED_GROUP = '未分类'
 
 # 作业状态：和教师端控制台的徽标文案一一对应（来源：控制台里的状态映射
@@ -224,10 +227,68 @@ class HomeworkCancelled(RuntimeError):
 
 # ---------------------------------------------------------------- 拉成绩
 
-def fetch_scores(session: ApiSession, zuoye_id: str) -> dict:
-    """一个作业框下全班学生的成绩记录。"""
+def _to_float(value: Any) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
-    data = session.post(HOMEWORK_SCORES_PATH, {'zuoyeId': zuoye_id})
+
+def _blank_zero(value: Any) -> Any:
+    """平台统计导出里 0 次/0 题留空，这里把 0 还原成空值。"""
+
+    if value in (None, ''):
+        return ''
+    number = _to_float(value)
+    return '' if number == 0 else value
+
+
+def _normalize_statistics_row(row: dict) -> dict:
+    """把新成绩接口字段对齐成旧 CSV 使用的字段名。"""
+
+    normalized = dict(row)
+    accuracy = row.get('accuracy')
+    if accuracy in (None, ''):
+        correct = _to_float(row.get('correctNum'))
+        wrong = _to_float(row.get('errNum'))
+        if correct is not None and wrong is not None and correct + wrong > 0:
+            accuracy = round(correct / (correct + wrong) * 100)
+        else:
+            accuracy = ''
+    normalized['accuracy'] = accuracy
+    score = row.get('gradeScore')
+    if 'grade_score' not in normalized:
+        normalized['grade_score'] = '' if score in (None, -1) else score
+    revision = row.get('gradeRevScore')
+    if 'grade_revision_score' not in normalized:
+        normalized['grade_revision_score'] = (
+            '' if revision in (None, -1) else revision)
+    normalized.setdefault('grade_dz', '')
+    normalized.setdefault('comment_dz', '')
+    normalized['dingzhengNum'] = _blank_zero(row.get('dingzhengNum'))
+    normalized['errNum'] = _blank_zero(row.get('errNum'))
+    return normalized
+
+
+def _statistics_page(data: dict) -> tuple[list[dict], int] | None:
+    """解析新成绩接口的一页；不是新格式时返回 None 交给旧接口。"""
+
+    if not isinstance(data, dict):
+        return None
+    obj = data.get('obj') or {}
+    if not isinstance(obj, dict):
+        return None
+    rows = obj.get('list')
+    if not isinstance(rows, list):
+        return None
+    try:
+        total = int(obj.get('total') or 0)
+    except (TypeError, ValueError):
+        total = 0
+    return [row for row in rows if isinstance(row, dict)], max(total, len(rows))
+
+
+def _legacy_scores(data: dict) -> dict:
     if not isinstance(data, dict):
         raise RuntimeError('作业成绩响应格式异常')
     obj = data.get('obj') or {}
@@ -238,6 +299,39 @@ def fetch_scores(session: ApiSession, zuoye_id: str) -> dict:
         students = []
     return {'info': obj.get('zuoyeInfo') or {},
             'students': [row for row in students if isinstance(row, dict)]}
+
+
+def fetch_scores(session: ApiSession, zuoye_id: str) -> dict:
+    """一个作业框下全班学生的成绩记录。"""
+
+    data = None
+    try:
+        data = session.post(HOMEWORK_STATISTICS_PATH, {
+            'zuoyeId': zuoye_id, 'pageStart': 0,
+            'pageSize': SCORE_PAGE_SIZE,
+        })
+    except ApiError:
+        data = None
+    page = _statistics_page(data) if data is not None else None
+    if page is not None:
+        rows, total = page
+        students = [_normalize_statistics_row(row) for row in rows]
+        page_index = 0
+        while len(students) < total and page_index + 1 < MAX_PAGES:
+            page_index += 1
+            more = _statistics_page(session.post(HOMEWORK_STATISTICS_PATH, {
+                'zuoyeId': zuoye_id, 'pageStart': page_index,
+                'pageSize': SCORE_PAGE_SIZE,
+            }))
+            if more is None:
+                break
+            rows, total = more
+            students.extend(_normalize_statistics_row(row) for row in rows)
+            if len(rows) < SCORE_PAGE_SIZE:
+                break
+        return {'info': {'id': zuoye_id}, 'students': students}
+    return _legacy_scores(session.post(
+        HOMEWORK_SCORES_PATH, {'zuoyeId': zuoye_id}))
 
 
 def _number(value: Any) -> str:
