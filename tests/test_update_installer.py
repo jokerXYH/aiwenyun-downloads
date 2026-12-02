@@ -179,6 +179,9 @@ class UpdaterScriptTests(unittest.TestCase):
         self.assertIn('WaitForExit', script)
         self.assertIn('Move-Item -LiteralPath $target', script)
         self.assertIn('Remove-Item -LiteralPath $old', script)
+        self.assertIn('LastWriteTime = Get-Date', script)
+        self.assertIn('2 秒后重试', script)
+        self.assertIn('旧版本已恢复并重新启动', script)
         self.assertNotIn('.bak', script)
 
     def test_script_escapes_single_quotes(self):

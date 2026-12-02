@@ -311,6 +311,9 @@ try {
     if (-not $moved) {
         throw '无法替换正在运行的程序文件。'
     }
+    # 新程序启动时会按 mtime 清理 .old-*；旧 exe 的 mtime 往往很旧，
+    # 这里刷新到当前时间，给失败回滚留出至少 24 小时窗口。
+    try { (Get-Item -LiteralPath $old).LastWriteTime = Get-Date } catch {}
 
     try {
         Move-Item -LiteralPath $package -Destination $target -Force -ErrorAction Stop
@@ -319,8 +322,15 @@ try {
         throw
     }
 
+    $started = $null
     $started = Start-Process -FilePath $target -WorkingDirectory (Split-Path -Parent $target) -PassThru
-    Start-Sleep -Seconds 3
+    Start-Sleep -Seconds 8
+    if ($started.HasExited) {
+        Write-Log ('新版本首次启动退出（退出码 ' + $started.ExitCode + '），2 秒后重试。')
+        Start-Sleep -Seconds 2
+        $started = Start-Process -FilePath $target -WorkingDirectory (Split-Path -Parent $target) -PassThru
+        Start-Sleep -Seconds 8
+    }
     if ($started.HasExited) {
         throw ('新版本启动失败，退出码 ' + $started.ExitCode)
     }
@@ -343,9 +353,18 @@ try {
 } catch {
     $message = $_.Exception.Message
     Write-Log ('更新失败：' + $message)
+    if ($started -and -not $started.HasExited) {
+        try { $started.Kill() } catch {}
+    }
     if (Test-Path -LiteralPath $old) {
         Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
         Move-Item -LiteralPath $old -Destination $target -Force -ErrorAction SilentlyContinue
+        try {
+            Start-Process -FilePath $target -WorkingDirectory (Split-Path -Parent $target) | Out-Null
+            Write-Log '旧版本已恢复并重新启动。'
+        } catch {
+            Write-Log '旧版本已恢复，但重新启动失败。'
+        }
     }
     $work = Split-Path -Parent $package
     if ((Split-Path -Leaf $work) -like 'aiwenyun-update-*') {
