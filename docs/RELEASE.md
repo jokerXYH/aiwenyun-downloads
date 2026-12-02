@@ -159,6 +159,20 @@ xattr -dr com.apple.quarantine "/Applications/爱问云集成工具.app"
 
 ## 6. 本次发布记录
 
+### v2.3.9 · 2026-12-02
+
+- tag：`v2.3.9`（发布提交 `780370b`）。
+- 内容：适配教师端作业成绩新接口，修复反馈导出 / 作业导出中作业成绩全部读取失败（旧接口 `getAllZuoyesByZuoyeIdNew` 返回 `code=7`）；改用 `homework/zuoye/statistics/stu/homework/list`，保留旧接口回退，成绩超过 100 人自动翻页。
+- 验证：263 项单测 + 22 个子测试通过；Windows 包 `--version-file` 返回 `2.3.9`，`--smoke-test` / `--ssl-test` 退出码 0；本机用已登录客户端只读复现，15 个课次 / 24 个作业成绩读取 0 失败，课次导出 3 个 CSV、0 失败。
+- 构建/发布：`build-release.yml` run `46798879638` **success**（preflight、Windows、macOS arm64、macOS x64 全绿）。首次 Publish 因 GitHub Release API 未及时关联 tag 失败，重跑失败 job 后成功。
+- Release 资产：
+  - Windows `21,671,138B` / SHA-256 `8d240de9ef9c4aa2b32df79e81130fdf127fa55381c7c4dcabac2a9201438dbc`
+  - macOS arm64 `17,987,235B` / SHA-256 `ba9a5142578b4edc0b2660cbe3ead61826470efbb85511d606dce73bab8d9e4d`
+  - macOS x64 `19,400,143B` / SHA-256 `886350a7629777638b7d85e72e91f507c33c2babdb5c0b370af4cc774d05f560`
+  - `macOS-DIAGNOSE.command` `2,423B`。
+- 镜像：`mirror-aiwenyun.yml` run `46799791926` **success**；三个包与 `.sha256` 公网 200，SHA-256 与 Release 一致。
+- 站点：`deploy.yml` run `46799905572` **success**；下载页和软件目录显示 v2.3.9，`macOS-README.html` 同步更新。
+
 ### v2.3.6 · 2026-11-26
 
 - tag：`v2.3.6`（发布提交 `30e268c`）。
