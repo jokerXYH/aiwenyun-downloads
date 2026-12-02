@@ -159,6 +159,20 @@ xattr -dr com.apple.quarantine "/Applications/爱问云集成工具.app"
 
 ## 6. 本次发布记录
 
+### v2.3.10 · 2026-12-02
+
+- tag：`v2.3.10`（发布提交 `b299141`）。
+- 内容：程序每次启动时静默检查更新；有新版本时在主页显示提示，沿用设置中的「一键更新」；无新版本或检查失败时不显示提示、不打断启动。
+- 验证：264 项单测 + 22 个子测试通过；Windows 包 `--version-file` 返回 `2.3.10`，`--smoke-test` / `--ssl-test` 退出码 0。线上页面为 2.3.10 时，模拟 2.3.9 启动显示「发现新版本 v2.3.10」横幅；2.3.10 启动不显示。
+- 构建/发布：`build-release.yml` run `46802038070` **success**（preflight、Windows、macOS arm64、macOS x64 全绿）。首次 Publish 因 GitHub Release API 未及时关联 tag 失败，重跑失败 job 后成功。
+- Release 资产：
+  - Windows `21,670,536B` / SHA-256 `8a295b3f1e9fd040f3bfcfda07caae5fc791ae6fffe58b012f705819dc757904`
+  - macOS arm64 `17,988,964B` / SHA-256 `a52d92290cb0b5b7f405a7139a96e3193a01b0777cc739a4e93eb16ab89f9512`
+  - macOS x64 `19,401,131B` / SHA-256 `00b70797b029930cab325c3e3721e287a9da78f001f297fc1e6eb76e94d52c9c`
+  - `macOS-DIAGNOSE.command` `2,423B`。
+- 镜像：`mirror-aiwenyun.yml` run `46802672534` **success**；三个包与 `.sha256` 公网 200，SHA-256 与 Release 一致。
+- 站点：`deploy.yml` run `46802792152` **success**；下载页和软件目录显示 v2.3.10。
+
 ### v2.3.9 · 2026-12-02
 
 - tag：`v2.3.9`（发布提交 `780370b`）。
