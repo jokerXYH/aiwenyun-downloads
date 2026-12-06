@@ -159,6 +159,25 @@ xattr -dr com.apple.quarantine "/Applications/爱问云集成工具.app"
 
 ## 6. 本次发布记录
 
+### v2.3.15 · 2026-12-06
+
+- tag：`v2.3.15`（发布提交 `51cd8c3`）。
+- 内容：课堂权限导出的「任课老师」按当前登录账号获取；数形许账号仍为「数形许」，其他账号显示自己的教师姓名。保留 2.3.14 的反馈文件名修复：课前/课后带班级前缀，历史权限使用 `<课堂名>统计报告.csv`。
+- 验证：266 项单测通过；本地 `build.bat` 产物 `--version-file` 返回 `2.3.15`，smoke/ssl 退出码 0；flat 命名复现输出 `26秋7MAA71-课前预习-专题十二.csv`、`26秋7MAA71-课后巩固-专题十一.csv`、`26秋7MAA71（数形许）-12统计报告.csv`；老师名字段覆盖测试通过。
+- 构建/发布：`build-release.yml` run `47631813273` **success**（Publish 首次因 Release API 未关联 tag 失败，重跑失败 job 后成功）。
+- Release 资产：Windows `21,674,767B` / `984dce0eb9bb61812a38d250ba0d000333ed942a64c1e667b736bbdeb3d3c3d7`；macOS arm64 `17,989,645B` / `ee65b0a374d4d03445003863387c587a1426e0c873461de7194aee7a763f5852`；macOS x64 `19,401,791B` / `bfacf8edee29633e160f71093b6265f19d631e5f7d56192fabe217644bbfe106`。
+- 镜像：`mirror-aiwenyun.yml` run `47632051137` **success**；站点：`deploy.yml` run `47632128230` **success**，下载页/软件管理页 v2.3.15。
+- 线上验收：公网 exe `21,674,767B`，SHA-256 与 Release 一致；更新检查 `2.3.12 → 2.3.15` 正常。
+
+### v2.3.14 · 2026-12-06
+
+- tag：`v2.3.14`（发布提交 `82c6a4e`）。
+- 内容：修复反馈直接导出时「课前预习」「课后巩固」缺少班级前缀；历史课堂权限改为 `<课堂名>统计报告.csv`（保留「统计报告」）。
+- 验证：265 项单测通过；本地 `build.bat` 产物 `--version-file` 返回 `2.3.14`，smoke/ssl 退出码 0。
+- 构建/发布：`build-release.yml` run `47631265724` **success**（Publish 重跑后成功）。
+- Release 资产：Windows `21,673,438B` / `80e81d6c63db936c8e3b08a6933fce815a6aaf638821fea4b2ff4bd82ef19bb5`；macOS arm64 `17,989,001B` / `2f23aea8db888617489aabb81731f8b47c207a0429e3992eb30b97bbffbcd8ff`；macOS x64 `19,401,672B` / `b8a350993e40c62286e490df816733de77e2a3f2043b5c1202c313bcaea51f3f`。
+- 说明：该版本随后由 v2.3.15 取代，最终线上为 v2.3.15。
+
 ### v2.3.13 · 2026-12-06
 
 - tag：`v2.3.13`（发布提交 `deab443`）。
