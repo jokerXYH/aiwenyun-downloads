@@ -240,6 +240,19 @@ class BundleAssemblyTests(unittest.TestCase):
                    for kind in COMPONENT_ORDER])
                  for bundle in explicit])
 
+    def test_flat_export_prefixes_homework_with_class(self):
+        bundles = build_feedback_bundles(
+            [make_history(12)],
+            [make_homework(12, PREVIEW), make_homework(11, CONSOLIDATION)])
+        bundle = bundles[0]
+        self.assertEqual(feedback_component_name(bundle, PREVIEW, flat=True),
+                         '26秋7MA+31-课前预习-专题十二.csv')
+        self.assertEqual(
+            feedback_component_name(bundle, CONSOLIDATION, flat=True),
+            '26秋7MA+31-课后巩固-专题十一.csv')
+        self.assertEqual(feedback_component_name(bundle, HISTORY, flat=True),
+                         '26秋7MA+31（数形许）-12统计报告.csv')
+
     def test_same_class_name_in_two_terms_stays_separate(self):
         history = [
             {'shortDesc': '26暑7MA+31（数形许）-12',

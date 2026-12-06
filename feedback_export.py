@@ -1152,13 +1152,14 @@ def feedback_component_name(bundle: dict, kind: str, *, flat: bool = False) -> s
         return _missing_filename(kind)
     if flat:
         if kind in (PREVIEW, CONSOLIDATION):
+            class_name = safe_filename(str(bundle.get('class') or '未分类'))
             label = '课前预习' if kind == PREVIEW else '课后巩固'
             topic = homework_lesson(item)
             if topic is not None:
-                return '%s-专题%s.csv' % (label, chinese_number(topic))
-            return '%s.csv' % label
-        class_name = safe_filename(str(bundle.get('class') or '未分类'))
-        return '%s-%d.csv' % (class_name, _int_or(bundle.get('lesson')))
+                return '%s-%s-专题%s.csv' % (
+                    class_name, label, chinese_number(topic))
+            return '%s-%s.csv' % (class_name, label)
+        return feedback_filename(item)
     return _component_filename(kind, bundle, item)
 
 
