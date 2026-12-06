@@ -159,6 +159,20 @@ xattr -dr com.apple.quarantine "/Applications/爱问云集成工具.app"
 
 ## 6. 本次发布记录
 
+### v2.3.13 · 2026-12-06
+
+- tag：`v2.3.13`（发布提交 `deab443`）。
+- 内容：仅提升版本号并重新构建发布，功能与 2.3.12 一致；用于让已安装 2.3.12 及更早版本的客户端通过启动检查收到更新提示。
+- 验证：264 项单测通过；本地 `build.bat` 产物 `--version-file` 返回 `2.3.13`，smoke/ssl 退出码 0；线上更新检查 2.3.12 → 2.3.13 正常。
+- 构建/发布：`build-release.yml` run `47629716714` **success**；Publish 首次因 GitHub Release API 未及时关联 tag 失败，重跑失败 job 后成功。
+- Release 资产：
+  - Windows `21,673,058B` / SHA-256 `146a3d2b4cfe01fafbbc0533d5bc0c3c6949a30e6ebd0a3dba09d69a3ea57975`
+  - macOS arm64 `17,988,337B` / SHA-256 `591d007d31225dbfdf18909481b5b7e6b987526570df3f578a145b4ff4337ae9`
+  - macOS x64 `19,401,928B` / SHA-256 `c071698ebae5959b276a2c8e0f63efdef62c74ff2a075da19562b84b154c1f04`
+  - `macOS-DIAGNOSE.command` `2,423B`。
+- 镜像：`mirror-aiwenyun.yml` run `47629973355` **success**；站点：`deploy.yml` run `47630133896` **success**，下载页与软件管理页 v2.3.13、构建日期 2026-12-06。
+- 线上验收：公网 exe `21,673,058B`，SHA-256 与 Release 一致，`--version-file` 返回 `2.3.13`。
+
 ### v2.3.12 · 2026-12-02
 
 - tag：`v2.3.12`（发布提交 `5f90fc9`）。
