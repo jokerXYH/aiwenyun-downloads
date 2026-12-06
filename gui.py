@@ -4327,6 +4327,14 @@ class App:
             args=(prepared, out_root), daemon=True)
         self.worker.start()
 
+    def _feedback_teacher_name(self) -> str:
+        """账号登录时用当前账号姓名；客户端登录态由接口教师名兜底。"""
+
+        if self.board_origin == 'account' and self.login_result is not None:
+            return (self.login_result.name
+                    or self.login_result.login_name or '').strip()
+        return ''
+
     def _feedback_export_work(self, bundles: list[dict],
                               out_root: Path) -> None:
         for attempt in range(2):
@@ -4337,7 +4345,8 @@ class App:
                     on_event=lambda payload: self._post(
                         'feedback_event', payload),
                     cancel_event=self.cancel_event,
-                    logger=self._thread_feedback_log, flat=True)
+                    logger=self._thread_feedback_log, flat=True,
+                    teacher_name=self._feedback_teacher_name())
             except TokenExpired:
                 if attempt == 0 and self._renew_board_token():
                     self._thread_feedback_log('登录态已过期，已自动重新获取，继续…')

@@ -876,7 +876,8 @@ def _student_detail(session: ApiSession, student: dict, live_info: dict,
 def build_feedback_rows(students: list[dict], attend: list[dict],
                         watch: dict, live_info: dict,
                         record: dict, fallback_class: str = '',
-                        details: dict[str, dict] | None = None
+                        details: dict[str, dict] | None = None,
+                        teacher_name: str = ''
                         ) -> list[list[str]]:
     """把签到名单、观看记录和直播数据合成附件同款 22 列。
 
@@ -903,7 +904,8 @@ def build_feedback_rows(students: list[dict], attend: list[dict],
     class_type = CLASS_TYPE_LABELS.get(
         _int_or(live_info.get('mediaType')), '实时课堂')
     teacher = str(
-        live_info.get('teacherName')
+        teacher_name
+        or live_info.get('teacherName')
         or record.get('teacherName')
         or record.get('teacher')
         or '').strip()
@@ -1048,7 +1050,8 @@ def _fetch_student_details(session: ApiSession, students: list[dict],
 
 
 def fetch_feedback_rows(session: ApiSession, record: dict,
-                        class_name: str = '', cancel_event=None
+                        class_name: str = '', cancel_event=None,
+                        *, teacher_name: str = ''
                         ) -> list[list[str]]:
     rid = record_id(record)
     if not rid:
@@ -1070,7 +1073,7 @@ def fetch_feedback_rows(session: ApiSession, record: dict,
     return build_feedback_rows(
         students, attend, watch, live_info, record,
         fallback_class=class_name or feedback_class_name(record),
-        details=details)
+        details=details, teacher_name=teacher_name)
 
 
 def _csv_cell(value: Any) -> str:
@@ -1249,7 +1252,7 @@ def export_feedback_bundles(session: ApiSession,
                             on_event: Callable[[dict], None] | None = None,
                             cancel_event=None,
                             logger: Callable[[str], None] | None = None,
-                            *, flat: bool = False
+                            *, flat: bool = False, teacher_name: str = ''
                             ) -> dict:
     """导出按课次组装好的反馈包。
 
@@ -1323,7 +1326,8 @@ def export_feedback_bundles(session: ApiSession,
                     if kind == HISTORY:
                         rows = fetch_feedback_rows(
                             session, item, class_name,
-                            cancel_event=cancel_event)
+                            cancel_event=cancel_event,
+                            teacher_name=teacher_name)
                         count = write_feedback_csv(path, rows)
                     else:
                         data = fetch_scores(session, str(
@@ -1417,7 +1421,8 @@ def export_bundle(session: ApiSession,
                   on_event: Callable[[dict], None] | None = None,
                   cancel_event=None,
                   logger: Callable[[str], None] | None = None,
-                  assemble: bool | None = None) -> dict:
+                  assemble: bool | None = None,
+                  teacher_name: str = '') -> dict:
     """兼容旧入口：可自动按课次组装，也保留逐项导出的旧行为。"""
 
     if assemble is None:
@@ -1427,7 +1432,8 @@ def export_bundle(session: ApiSession,
             history_records, homework_items, group_of=group_of)
         return export_feedback_bundles(
             session, bundles, out_root, on_event=on_event,
-            cancel_event=cancel_event, logger=logger)
+            cancel_event=cancel_event, logger=logger,
+            teacher_name=teacher_name)
 
     def emit(**payload) -> None:
         if on_event is not None:
@@ -1478,7 +1484,8 @@ def export_bundle(session: ApiSession,
             folder = class_output_dir(out_root, group)
             if kind == 'history':
                 rows = fetch_feedback_rows(
-                    session, item, group, cancel_event=cancel_event)
+                    session, item, group, cancel_event=cancel_event,
+                    teacher_name=teacher_name)
                 name = _dedupe_name(
                     feedback_filename(item), seen, folder)
                 path = folder / name

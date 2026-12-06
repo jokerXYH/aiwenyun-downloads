@@ -488,6 +488,20 @@ class RowsTests(unittest.TestCase):
         ).strftime('%Y-%m-%d %H:%M:%S')
         self.assertEqual(rows[1][20], expected_join)
 
+    def test_account_teacher_name_overrides_class_teacher(self):
+        students = [make_student('26726陆依桐', 'u1', 10759969,
+                                 '2026027MA+31β3')]
+        live = {'startTime': 1794633600000, 'endTime': 1794640853967,
+                'duration': 7216, 'mediaType': 1, 'teacherName': '数形许'}
+        record = {'shortDesc': '26秋7MA+31（数形许）-10'}
+        rows = build_feedback_rows(
+            students, [], {}, live, record, '26秋7MA+31',
+            teacher_name='其他老师')
+        self.assertEqual(rows[0][7], '其他老师')
+        rows = build_feedback_rows(
+            students, [], {}, live, record, '26秋7MA+31')
+        self.assertEqual(rows[0][7], '数形许')
+
     def test_details_drive_attendance_reward_and_mic(self):
         students = [
             make_student('26726陆依桐', 'u1', 10759969,

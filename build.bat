@@ -6,7 +6,7 @@ cd /d "%~dp0"
 pyinstaller --noconfirm --clean --onefile --windowed ^
   --name "爱问云集成工具" ^
   --icon app.ico ^
-  --runtime-tmpdir "%%TEMP%%\aiwenyun-2.3.14" ^
+  --runtime-tmpdir "%%TEMP%%\aiwenyun-2.3.15" ^
   --add-data "app.ico;." ^
   --add-data "assets;assets" ^
   --paths . ^
