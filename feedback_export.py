@@ -19,6 +19,7 @@ from banshu_export import (BatchCancelled, class_base, class_folder_label,
                            class_group, class_output_dir, group_sort_key,
                            official_term_code, pick_group_base,
                            record_group_base, record_group_names, record_time,
+                           reserve_export_path,
                            sanitize, term_from_time, term_label)
 from homework_export import (fetch_scores, homework_group, homework_time,
                              homework_title, safe_filename,
@@ -1147,12 +1148,21 @@ def _component_filename(kind: str, bundle: dict, item: dict) -> str:
         bundle['lesson'])
 
 
-def feedback_component_name(bundle: dict, kind: str, *, flat: bool = False) -> str:
+def _feedback_export_stem(bundle: dict) -> str:
+    class_name = safe_filename(str(bundle.get('class') or '未分类'))
+    return '%s第%d次反馈' % (class_name, _int_or(bundle.get('lesson')))
+
+
+def feedback_component_name(bundle: dict, kind: str, *, flat: bool = False,
+                            by_class_lesson: bool = False) -> str:
     """展开区显示/导出时使用的单个文件名；缺项返回暂时缺失标记名。"""
 
     item = (bundle.get('components') or {}).get(kind)
     if item is None:
         return _missing_filename(kind)
+    if by_class_lesson:
+        suffix = {PREVIEW: '-课前预习', CONSOLIDATION: '-课后巩固'}.get(kind, '')
+        return _feedback_export_stem(bundle) + suffix + '.csv'
     if flat:
         if kind in (PREVIEW, CONSOLIDATION):
             class_name = safe_filename(str(bundle.get('class') or '未分类'))
@@ -1166,20 +1176,10 @@ def feedback_component_name(bundle: dict, kind: str, *, flat: bool = False) -> s
     return _component_filename(kind, bundle, item)
 
 
-def _write_flat_homework_csv(path: Path, item: dict, students: list[dict]
-                             ) -> tuple[Path, int]:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    target = path
-    index = 1
-    while True:
-        try:
-            target.touch(exist_ok=False)
-            break
-        except FileExistsError:
-            index += 1
-            target = path.with_name('%s（%d）%s' % (path.stem, index, path.suffix))
+def _write_unique_csv(path: Path, writer: Callable, *args) -> tuple[Path, int]:
+    target = reserve_export_path(path)
     try:
-        return target, write_homework_csv(target, item, students)
+        return target, writer(target, *args)
     except BaseException:
         with suppress(OSError):
             target.unlink()
@@ -1252,7 +1252,8 @@ def export_feedback_bundles(session: ApiSession,
                             on_event: Callable[[dict], None] | None = None,
                             cancel_event=None,
                             logger: Callable[[str], None] | None = None,
-                            *, flat: bool = False, teacher_name: str = ''
+                            *, flat: bool = False, teacher_name: str = '',
+                            folder_mode: bool | None = None
                             ) -> dict:
     """导出按课次组装好的反馈包。
 
@@ -1281,7 +1282,8 @@ def export_feedback_bundles(session: ApiSession,
     groups: dict[str, list[str]] = {}
     files: list[dict] = []
     failed: list[dict] = []
-    class_dirs = {} if flat else _feedback_class_dirs(
+    by_class_lesson = folder_mode is not None
+    class_dirs = {} if flat or by_class_lesson else _feedback_class_dirs(
         out_root, {str(bundle.get('class') or '未分类')
                    for bundle in ordered})
 
@@ -1296,7 +1298,11 @@ def export_feedback_bundles(session: ApiSession,
              elapsed=(datetime.datetime.now() - started).total_seconds())
         try:
             folder = Path(out_root)
-            if not flat:
+            if folder_mode:
+                stem = _feedback_export_stem(bundle)
+                if folder.name.casefold() != stem.casefold():
+                    folder /= stem
+            elif not flat and not by_class_lesson:
                 folder = class_dirs[class_name] / sanitize(title)
                 folder.mkdir(parents=True, exist_ok=True)
                 _clean_bundle_folder(folder, bundle)
@@ -1321,20 +1327,26 @@ def export_feedback_bundles(session: ApiSession,
                     })
                     continue
                 try:
-                    name = feedback_component_name(bundle, kind, flat=flat)
+                    name = feedback_component_name(
+                        bundle, kind, flat=flat, by_class_lesson=by_class_lesson)
                     path = folder / name
                     if kind == HISTORY:
                         rows = fetch_feedback_rows(
                             session, item, class_name,
                             cancel_event=cancel_event,
                             teacher_name=teacher_name)
-                        count = write_feedback_csv(path, rows)
+                        if by_class_lesson:
+                            path, count = _write_unique_csv(
+                                path, write_feedback_csv, rows)
+                        else:
+                            count = write_feedback_csv(path, rows)
                     else:
                         data = fetch_scores(session, str(
                             item.get('zuoyeId') or item.get('id') or ''))
                         students = data.get('students') or []
-                        if flat:
-                            path, count = _write_flat_homework_csv(path, item, students)
+                        if flat or by_class_lesson:
+                            path, count = _write_unique_csv(
+                                path, write_homework_csv, item, students)
                         else:
                             count = write_homework_csv(path, item, students)
                 except (BatchCancelled, TokenExpired):

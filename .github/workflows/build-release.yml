@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release tag, e.g. v2.3.15'
+        description: 'Release tag, e.g. v2.4.0'
         required: true
-        default: 'v2.3.15'
+        default: 'v2.4.0'
   push:
     tags:
       - 'v*'
@@ -55,10 +55,11 @@ jobs:
       - name: Build exe
         shell: pwsh
         run: |
+          $appVersion = python -c 'from config import APP_VERSION; print(APP_VERSION)'
           pyinstaller --noconfirm --clean --onefile --windowed `
             --name "爱问云集成工具" `
             --icon app.ico `
-            --runtime-tmpdir '%TEMP%\aiwenyun-2.3.15' `
+            --runtime-tmpdir ('%TEMP%\aiwenyun-' + $appVersion) `
             --add-data "app.ico;." `
             --add-data "assets;assets" `
             --paths . `

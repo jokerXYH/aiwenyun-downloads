@@ -2,11 +2,13 @@
 chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
+for /f "delims=" %%v in ('python -c "from config import APP_VERSION; print(APP_VERSION)"') do set "AIWENYUN_BUILD_VERSION=%%v"
+if not defined AIWENYUN_BUILD_VERSION exit /b 1
 
 pyinstaller --noconfirm --clean --onefile --windowed ^
   --name "爱问云集成工具" ^
   --icon app.ico ^
-  --runtime-tmpdir "%%TEMP%%\aiwenyun-2.3.15" ^
+  --runtime-tmpdir "%%TEMP%%\aiwenyun-%AIWENYUN_BUILD_VERSION%" ^
   --add-data "app.ico;." ^
   --add-data "assets;assets" ^
   --paths . ^

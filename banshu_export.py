@@ -55,6 +55,7 @@ import threading
 import time
 import unicodedata
 import zlib
+from contextlib import suppress
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
@@ -166,6 +167,19 @@ def sanitize(name: str) -> str:
 
     clean = ILLEGAL_FS.sub('_', (name or '').strip())
     return clean.rstrip('. ') or '未命名课堂'
+
+
+def reserve_export_path(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    target = path
+    index = 1
+    while True:
+        try:
+            target.touch(exist_ok=False)
+            return target
+        except FileExistsError:
+            index += 1
+            target = path.with_name('%s（%d）%s' % (path.stem, index, path.suffix))
 
 
 def class_base(name: str) -> str:
@@ -1541,7 +1555,7 @@ def export_class(session: ApiSession, record: dict, out_root: Path,
                  downloader: PageDownloader | None = None,
                  on_page=None, on_phase=None,
                  poll_delays: tuple[float, ...] = BS_POLL_DELAYS,
-                 *, flat: bool = False
+                 *, flat: bool = False, folder_mode: bool | None = None
                  ) -> Path | None:
     """导出一节课的板书为 PDF，返回 PDF 路径；无板书返回 None。
 
@@ -1562,14 +1576,17 @@ def export_class(session: ApiSession, record: dict, out_root: Path,
     if cancel_event is not None and cancel_event.is_set():
         raise BatchCancelled('已取消板书导出。')
 
-    folder = Path(out_root) if flat else class_output_dir(
-        out_root, group_name or class_group(short_desc))
-    # 文件名只保留课堂名；同批里出现重名才加「（2）」，不挂课堂编号
-    index = int(record.get('_nameIndex') or 1)
-    stem = sanitize(short_desc)
-    if index > 1:
-        stem = '%s（%d）' % (stem, index)
-    clean_name = '%s.pdf' % stem
+    group = group_name or class_group(short_desc)
+    use_folder = not flat if folder_mode is None else folder_mode
+    folder = class_output_dir(out_root, group) if use_folder else Path(out_root)
+    if folder_mode is None:
+        index = int(record.get('_nameIndex') or 1)
+        stem = sanitize(short_desc)
+        if index > 1:
+            stem = '%s（%d）' % (stem, index)
+    else:
+        stem = '%s板书' % sanitize(group)
+    pdf_path = folder / (stem + '.pdf')
 
     if on_phase is not None:
         on_phase('manifest')
@@ -1597,18 +1614,26 @@ def export_class(session: ApiSession, record: dict, out_root: Path,
     pdf_bytes, meta = build_pdf_pages(page_streams)
 
     # 幂等：同名且内容一致 -> 复用；内容变了（同一节课重新导出）-> 直接覆盖
-    folder.mkdir(parents=True, exist_ok=True)
-    pdf_path = folder / clean_name
-    if pdf_path.exists() and pdf_path.stat().st_size == len(pdf_bytes):
-        reused = pdf_path.read_bytes() == pdf_bytes
-    else:
-        reused = False
+    reserved = folder_mode is not None
+    if not reserved:
+        folder.mkdir(parents=True, exist_ok=True)
+    reused = (not reserved and pdf_path.exists()
+              and pdf_path.stat().st_size == len(pdf_bytes)
+              and pdf_path.read_bytes() == pdf_bytes)
     if reused:
         emit('  [复用] %s：内容一致，不重复写入' % short_desc)
     else:
         if on_phase is not None:
             on_phase('write')
-        pdf_path.write_bytes(pdf_bytes)
+        if reserved:
+            pdf_path = reserve_export_path(pdf_path)
+        try:
+            pdf_path.write_bytes(pdf_bytes)
+        except OSError:
+            if reserved:
+                with suppress(OSError):
+                    pdf_path.unlink()
+            raise
 
     # 快速校验：整文件比对 + 页数，不再逐页解压 RGB。
     ok = validate_pdf(pdf_path, meta=meta, expected_bytes=pdf_bytes,
@@ -1714,7 +1739,7 @@ def export_records(session: ApiSession, records: list[dict], out_root: Path,
                    page_workers: int = PAGE_WORKERS,
                    on_event=None,
                    downloader: PageDownloader | None = None,
-                   *, flat: bool = False) -> dict:
+                   *, flat: bool = False, folder_mode: bool | None = None) -> dict:
     """导出指定的一批课（GUI 勾选流程用），返回汇总。
 
     records 为调用方筛选后的列表（例如 GUI 勾选的条目）；
@@ -1732,13 +1757,14 @@ def export_records(session: ApiSession, records: list[dict], out_root: Path,
         return {'groups': {}, 'failed': [], 'total': 0, 'elapsed': 0.0}
     # 同名课堂（同一班里两节课同名）才加「（2）」区分；重新导出同一节课
     # 直接覆盖原来的 PDF，不在文件名后面挂课堂编号。
-    name_seen: dict[str, int] = {}
-    for record in records:
-        key = sanitize(record.get('shortDesc') or '未命名课堂')
-        if flat:
-            key = key.casefold()
-        name_seen[key] = name_seen.get(key, 0) + 1
-        record['_nameIndex'] = name_seen[key]
+    if folder_mode is None:
+        name_seen: dict[str, int] = {}
+        for record in records:
+            key = sanitize(record.get('shortDesc') or '未命名课堂')
+            if flat:
+                key = key.casefold()
+            name_seen[key] = name_seen.get(key, 0) + 1
+            record['_nameIndex'] = name_seen[key]
     emit = logger or log
     client = downloader or PageDownloader()
     tracker = _BatchProgress(total, on_progress=on_progress,
@@ -1782,7 +1808,8 @@ def export_records(session: ApiSession, records: list[dict], out_root: Path,
                         session, record, out_root, sort_mode, logger=class_log,
                         group_name=folder, cancel_event=cancel_event,
                         page_workers=page_workers, downloader=client,
-                        on_page=page_cb, on_phase=phase_cb, flat=flat)
+                        on_page=page_cb, on_phase=phase_cb, flat=flat,
+                        folder_mode=folder_mode)
                     break
                 except RateLimitError as error:
                     if attempt:

@@ -16,7 +16,7 @@ def build_board_view(app, content, *, font, progress_panel, log_panel):
     ttk.Label(board_head, text='板书导出',
               style='Section.TLabel').pack(side=LEFT)
     ttk.Label(board_head,
-              text='按学期+班级分组 · 所选 PDF 直接保存到指定位置',
+              text='按学期+班级分组 · 只导出所选板书',
               style='Muted.TLabel').pack(side=LEFT, anchor='s',
                                          padx=(app.px(12), 0),
                                          pady=(0, app.px(4)))
@@ -212,6 +212,8 @@ def build_board_view(app, content, *, font, progress_panel, log_panel):
         board_row, text='导出所选板书', style='Primary.TButton',
         command=app.on_export_boards, state='disabled')
     app.board_all_button.pack(side=RIGHT)
+    app._check(board_row, '归入文件夹', app.board_export_folder).pack(
+        side=RIGHT, padx=(app.px(8), app.px(12)))
 
     app.board_log = log_panel(
         board, title='板书运行日志',

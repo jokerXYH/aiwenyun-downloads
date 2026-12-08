@@ -183,6 +183,8 @@ def build_feedback_view(app, content, *, font, progress_panel, log_panel):
         feedback_row, text='导出所选反馈', style='Primary.TButton',
         command=app.on_export_feedbacks, state='disabled')
     app.feedback_export_button.pack(side=RIGHT)
+    app._check(feedback_row, '归入文件夹', app.feedback_export_folder).pack(
+        side=RIGHT, padx=(app.px(8), app.px(12)))
 
     app.feedback_log = log_panel(
         feedback, title='反馈运行日志',

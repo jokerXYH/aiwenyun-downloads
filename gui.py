@@ -954,6 +954,7 @@ class App:
             value=(today - datetime.timedelta(days=29)).strftime('%Y-%m-%d'))
         self.board_to = StringVar(value=today.strftime('%Y-%m-%d'))
         self.board_sort = StringVar(value='按上课顺序')
+        self.board_export_folder = BooleanVar(value=False)
         self.board_meta = StringVar(value='识别本机登录态并列出板书后，将按「学期+班级」分组显示')
         self.login_result: LoginResult | None = None
         self.board_token = ''
@@ -980,6 +981,7 @@ class App:
 
         # 反馈文件导出：历史课堂专注度反馈
         self.feedback_range = StringVar(value='最近30天')
+        self.feedback_export_folder = BooleanVar(value=False)
         self.feedback_from = StringVar(
             value=(today - datetime.timedelta(days=29)).strftime('%Y-%m-%d'))
         self.feedback_to = StringVar(value=today.strftime('%Y-%m-%d'))
@@ -3224,7 +3226,8 @@ class App:
                         target='board')
         self.append_log('保存位置：%s' % out_root, target='board')
         self.worker = threading.Thread(
-            target=self._board_work, args=(records, sort_mode, out_root),
+            target=self._board_work,
+            args=(records, sort_mode, out_root, self.board_export_folder.get()),
             daemon=True)
         self.worker.start()
 
@@ -3235,7 +3238,7 @@ class App:
         return group or class_group(record.get('shortDesc') or '')
 
     def _board_work(self, records: list[dict], sort_mode: str,
-                    out_root: Path) -> None:
+                    out_root: Path, folder_mode: bool = False) -> None:
         try:
             out_root.mkdir(parents=True, exist_ok=True)
         except OSError as error:
@@ -3250,7 +3253,7 @@ class App:
                     session, records, out_root, sort_mode,
                     logger=self._thread_log,
                     cancel_event=self.cancel_event,
-                    group_of=self._group_for_record, flat=True,
+                    group_of=self._group_for_record, folder_mode=folder_mode,
                     on_event=lambda payload: self._post(
                         'banshu_event', payload))
             except TokenExpired:
@@ -3819,7 +3822,7 @@ class App:
                 % len(entries))
             self.status.set('%s；勾选后导出。' % meta)
             self.append_log(
-                '%s；勾选的 CSV 直接保存到所选位置。'
+                '%s；导出时可选是否归入文件夹。'
                 % meta, target='feedback')
             for name in self.feedback_class_order:
                 rows = [entry for entry in entries if entry['class'] == name]
@@ -3902,7 +3905,7 @@ class App:
     def _feedback_child_values(self, entry: dict, kind: str) -> tuple:
         selected = self._feedback_file_selected(entry['key'], kind)
         item = (entry.get('components') or {}).get(kind)
-        name = feedback_component_name(entry, kind, flat=True)
+        name = feedback_component_name(entry, kind, by_class_lesson=True)
         if item is None:
             state = '暂时缺失'
             name = '⚠ ' + name
@@ -4324,7 +4327,8 @@ class App:
                unselected, out_root), target='feedback')
         self.worker = threading.Thread(
             target=self._feedback_export_work,
-            args=(prepared, out_root), daemon=True)
+            args=(prepared, out_root, self.feedback_export_folder.get()),
+            daemon=True)
         self.worker.start()
 
     def _feedback_teacher_name(self) -> str:
@@ -4336,7 +4340,7 @@ class App:
         return ''
 
     def _feedback_export_work(self, bundles: list[dict],
-                              out_root: Path) -> None:
+                              out_root: Path, folder_mode: bool = False) -> None:
         for attempt in range(2):
             try:
                 session = self._board_session()
@@ -4345,7 +4349,7 @@ class App:
                     on_event=lambda payload: self._post(
                         'feedback_event', payload),
                     cancel_event=self.cancel_event,
-                    logger=self._thread_feedback_log, flat=True,
+                    logger=self._thread_feedback_log, folder_mode=folder_mode,
                     teacher_name=self._feedback_teacher_name())
             except TokenExpired:
                 if attempt == 0 and self._renew_board_token():
@@ -4800,8 +4804,8 @@ class App:
             '窗口放不下的班收进右侧「更多」里，点「更多」按学期分组选择；'
             '勾选别的班不会丢掉已经勾好的课。\n\n'
             '5. 点「导出所选板书」时只导出勾选项，未勾选会被拦截，不会回退为'
-            '全量导出；随后弹出保存位置。PDF 直接保存到所选位置，'
-            '文件名与课堂名一致。'
+            '全量导出；随后弹出保存位置。PDF 命名为「班级＋板书」，'
+            '勾选「归入文件夹」时按班级保存。'
             '排序可选「按上课顺序」或「按板书类型」。\n\n'
             '6. 导出时右下角弹出进度卡片：总百分比、当前第几节、当前课堂的'
             '第几页、已用时间和预计剩余时间，旁边有「取消」。完成后显示'
@@ -4813,7 +4817,8 @@ class App:
             '【反馈文件导出】\n\n'
             '连上登录态后自动列出所选时间段的课堂和作业，按班级分组并按时间'
             '排序。勾选后点「导出所选反馈」：课堂生成与爱问云「历史课堂权限」'
-            '一致的学生统计 CSV，作业生成原有成绩明细 CSV；文件直接保存到所选位置。'
+            '一致的学生统计 CSV，作业生成原有成绩明细 CSV。'
+            '文件名以「班级第几次反馈」开头，勾选「归入文件夹」时按课次保存。'
             '课堂 CSV 包含出勤、学习/直播/互动时长、签到、随堂测、积分、举手、'
             '观看历史课堂、进入/离开时间等字段。\n\n'
             '安全说明：token / 密码只在本进程内存中使用，不写日志、不落盘；'
