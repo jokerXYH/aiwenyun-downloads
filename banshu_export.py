@@ -1577,15 +1577,13 @@ def export_class(session: ApiSession, record: dict, out_root: Path,
         raise BatchCancelled('已取消板书导出。')
 
     group = group_name or class_group(short_desc)
-    use_folder = not flat if folder_mode is None else folder_mode
+    use_folder = not flat if folder_mode is None else bool(folder_mode)
     folder = class_output_dir(out_root, group) if use_folder else Path(out_root)
-    if folder_mode is None:
-        index = int(record.get('_nameIndex') or 1)
-        stem = sanitize(short_desc)
-        if index > 1:
-            stem = '%s（%d）' % (stem, index)
-    else:
-        stem = '%s板书' % sanitize(group)
+    # 文件名只保留课堂名（2.3.15 规则）；同批出现重名才加「（2）」，不挂课堂编号
+    index = int(record.get('_nameIndex') or 1)
+    stem = sanitize(short_desc)
+    if index > 1:
+        stem = '%s（%d）' % (stem, index)
     pdf_path = folder / (stem + '.pdf')
 
     if on_phase is not None:
@@ -1614,10 +1612,8 @@ def export_class(session: ApiSession, record: dict, out_root: Path,
     pdf_bytes, meta = build_pdf_pages(page_streams)
 
     # 幂等：同名且内容一致 -> 复用；内容变了（同一节课重新导出）-> 直接覆盖
-    reserved = folder_mode is not None
-    if not reserved:
-        folder.mkdir(parents=True, exist_ok=True)
-    reused = (not reserved and pdf_path.exists()
+    folder.mkdir(parents=True, exist_ok=True)
+    reused = (pdf_path.exists()
               and pdf_path.stat().st_size == len(pdf_bytes)
               and pdf_path.read_bytes() == pdf_bytes)
     if reused:
@@ -1625,15 +1621,7 @@ def export_class(session: ApiSession, record: dict, out_root: Path,
     else:
         if on_phase is not None:
             on_phase('write')
-        if reserved:
-            pdf_path = reserve_export_path(pdf_path)
-        try:
-            pdf_path.write_bytes(pdf_bytes)
-        except OSError:
-            if reserved:
-                with suppress(OSError):
-                    pdf_path.unlink()
-            raise
+        pdf_path.write_bytes(pdf_bytes)
 
     # 快速校验：整文件比对 + 页数，不再逐页解压 RGB。
     ok = validate_pdf(pdf_path, meta=meta, expected_bytes=pdf_bytes,
@@ -1755,16 +1743,27 @@ def export_records(session: ApiSession, records: list[dict], out_root: Path,
     total = len(records)
     if total == 0:
         return {'groups': {}, 'failed': [], 'total': 0, 'elapsed': 0.0}
-    # 同名课堂（同一班里两节课同名）才加「（2）」区分；重新导出同一节课
+    # 同名课堂（同一目录里两节课同名）才加「（2）」区分；重新导出同一节课
     # 直接覆盖原来的 PDF，不在文件名后面挂课堂编号。
-    if folder_mode is None:
-        name_seen: dict[str, int] = {}
-        for record in records:
-            key = sanitize(record.get('shortDesc') or '未命名课堂')
-            if flat:
-                key = key.casefold()
-            name_seen[key] = name_seen.get(key, 0) + 1
-            record['_nameIndex'] = name_seen[key]
+    use_folder = not flat if folder_mode is None else bool(folder_mode)
+    name_seen: dict[str, int] = {}
+    for record in records:
+        short_desc = record.get('shortDesc') or '未命名课堂'
+        stem = sanitize(short_desc)
+        if use_folder:
+            group_name = ''
+            if group_of is not None:
+                try:
+                    group_name = str(group_of(record) or '').strip()
+                except Exception:  # noqa: BLE001
+                    group_name = ''
+            group_key = sanitize(
+                group_name or record_group_base(record) or class_group(short_desc))
+            key = '%s|%s' % (group_key.casefold(), stem.casefold())
+        else:
+            key = stem.casefold()
+        name_seen[key] = name_seen.get(key, 0) + 1
+        record['_nameIndex'] = name_seen[key]
     emit = logger or log
     client = downloader or PageDownloader()
     tracker = _BatchProgress(total, on_progress=on_progress,

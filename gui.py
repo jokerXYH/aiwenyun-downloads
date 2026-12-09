@@ -27,7 +27,8 @@ except ImportError:  # pragma: no cover  打包缺 Pillow 时退回文字符号
     ImageTk = None
 
 from config import (APP_NAME, APP_VERSION, DEFAULT_BASE_URL, default_export_folder,
-                    load_settings, load_ui_theme, open_path, save_settings,
+                    load_export_dir, load_settings, load_ui_bool, load_ui_theme,
+                    open_path, save_export_dir, save_settings, save_ui_bool,
                     save_ui_theme)
 from banshu_export import (BatchCancelled,
                            UNCLASSIFIED_GROUP, class_group,
@@ -954,7 +955,13 @@ class App:
             value=(today - datetime.timedelta(days=29)).strftime('%Y-%m-%d'))
         self.board_to = StringVar(value=today.strftime('%Y-%m-%d'))
         self.board_sort = StringVar(value='按上课顺序')
-        self.board_export_folder = BooleanVar(value=False)
+        self.board_export_folder = BooleanVar(
+            value=load_ui_bool('board_export_folder', False))
+        self.board_export_folder.trace_add(
+            'write', lambda *_a: save_ui_bool(
+                'board_export_folder', self.board_export_folder.get()))
+        self.board_query = StringVar(value='')
+        self.board_query.trace_add('write', lambda *_a: self._on_board_query_changed())
         self.board_meta = StringVar(value='识别本机登录态并列出板书后，将按「学期+班级」分组显示')
         self.login_result: LoginResult | None = None
         self.board_token = ''
@@ -981,7 +988,14 @@ class App:
 
         # 反馈文件导出：历史课堂专注度反馈
         self.feedback_range = StringVar(value='最近30天')
-        self.feedback_export_folder = BooleanVar(value=False)
+        self.feedback_export_folder = BooleanVar(
+            value=load_ui_bool('feedback_export_folder', False))
+        self.feedback_export_folder.trace_add(
+            'write', lambda *_a: save_ui_bool(
+                'feedback_export_folder', self.feedback_export_folder.get()))
+        self.feedback_query = StringVar(value='')
+        self.feedback_query.trace_add(
+            'write', lambda *_a: self._on_feedback_query_changed())
         self.feedback_from = StringVar(
             value=(today - datetime.timedelta(days=29)).strftime('%Y-%m-%d'))
         self.feedback_to = StringVar(value=today.strftime('%Y-%m-%d'))
@@ -2116,7 +2130,7 @@ class App:
 
         tk.Frame(invite_left, bg=BORDER, height=1).pack(
             fill=X, pady=(self.px(16), self.px(12)))
-        ttk.Label(invite_left, text='保存到桌面「爱问云邀请码」',
+        ttk.Label(invite_left, text='默认直接保存到桌面',
                   style='Faint.TLabel').pack(anchor='w')
 
         tips_outer = tk.Frame(invite_grid, bg=SURFACE,
@@ -2134,7 +2148,7 @@ class App:
                 '点「导出邀请码 Excel」，自动读取本机登录态',
                 '并发拉取「实时课堂」的邀请码',
                 '按「课程 × 第几节课」排成 Excel',
-                '文件保存到桌面「爱问云邀请码」'), 1):
+                '文件默认直接保存到桌面'), 1):
             row = tk.Frame(tips, bg=SURFACE)
             row.pack(fill=X, pady=self.px(4))
             tk.Label(row, text='%d.' % number, bg=SURFACE, fg=TEXT_FAINT,
@@ -3012,12 +3026,34 @@ class App:
                 pass
             menu.grab_release()
 
+    def _board_filtered_records(self, name: str) -> list[dict]:
+        rows = list(self.board_groups.get(name) or [])
+        terms = [t for t in self.board_query.get().strip().casefold().split()
+                 if t]
+        if not terms:
+            return rows
+        matched: list[dict] = []
+        for record in rows:
+            created = record_time(record)
+            day = (datetime.datetime.fromtimestamp(created / 1000)
+                   .strftime('%Y-%m-%d') if created else '')
+            haystack = ('%s %s' % (
+                record.get('shortDesc') or '', day)).casefold()
+            if all(term in haystack for term in terms):
+                matched.append(record)
+        return matched
+
+    def _on_board_query_changed(self) -> None:
+        if hasattr(self, 'board_tree') and self.board_records:
+            self._show_board_class(self.board_active_class)
+
     def _show_board_class(self, name: str) -> None:
-        """切到某个班：表格里只列这个班的课堂。"""
+        """切到某个班：表格里只列这个班（且符合筛选关键词）的课堂。"""
 
         self.board_active_class = name
         self.board_tree.delete(*self.board_tree.get_children())
-        for record in self.board_groups.get(name) or []:
+        rows = self._board_filtered_records(name)
+        for record in rows:
             key = self._board_key(record)
             checked = bool(self.board_checked.get(key))
             icon = self._check_icon('checked' if checked else 'unchecked',
@@ -3031,6 +3067,12 @@ class App:
                 '', 'end', iid=key,
                 values=(record.get('shortDesc') or '未命名课堂', day),
                 tags=('checked' if checked else 'unchecked',), **opts)
+        if not rows and self.board_records and self.board_query.get().strip():
+            self.board_empty_text.configure(
+                text='没有匹配的课堂 · 试试清空右上角筛选关键词')
+        elif not self.board_records:
+            self.board_empty_text.configure(
+                text='还没有课堂 · 选好时间段后点「列出板书」')
         if name and name not in self.board_class_buttons:
             self._build_board_class_buttons()
         self._refresh_board_state()
@@ -3163,16 +3205,16 @@ class App:
                 if self.board_checked.get(self._board_key(record))]
 
     def on_select_all_boards(self) -> None:
-        """全选 / 取消当前班级的课堂（其他班的勾选不动）。"""
+        """全选 / 取消当前可见的课堂（其他班或未筛中项的勾选不动）。"""
 
-        rows = self.board_groups.get(self.board_active_class) or []
+        rows = self._board_filtered_records(self.board_active_class)
         keys = [self._board_key(record) for record in rows]
         target = (not all(self.board_checked.get(key) for key in keys)
                   if keys else False)
         for key in keys:
             self.board_checked[key] = target
         self._show_board_class(self.board_active_class)
-        self.status.set('已%s当前班级 %d 节'
+        self.status.set('已%s当前列表 %d 节'
                         % ('全选' if target else '取消全选', len(rows)))
 
     def on_clear_boards(self) -> None:
@@ -3197,8 +3239,8 @@ class App:
                 '请先勾选要导出的板书。\n\n'
                 '未勾选任何条目时不会导出（也不会整段全量导出）。')
             return
-        # 批量下载：先选保存位置
-        initial = default_export_folder()
+        # 批量下载：先选保存位置（默认定位到上次目录）
+        initial = load_export_dir('board')
         initial_dir = initial if initial.is_dir() else Path.home()
         chosen = filedialog.askdirectory(
             title='选择板书保存位置', initialdir=str(initial_dir),
@@ -3207,6 +3249,7 @@ class App:
             self.status.set('已取消：未选择保存位置。')
             return
         out_root = Path(chosen)
+        save_export_dir('board', out_root)
         sort_mode = ('type' if self.board_sort.get() == '按板书类型'
                      else 'time')
         self.cancel_event = threading.Event()
@@ -3905,7 +3948,7 @@ class App:
     def _feedback_child_values(self, entry: dict, kind: str) -> tuple:
         selected = self._feedback_file_selected(entry['key'], kind)
         item = (entry.get('components') or {}).get(kind)
-        name = feedback_component_name(entry, kind, by_class_lesson=True)
+        name = feedback_component_name(entry, kind, flat=True)
         if item is None:
             state = '暂时缺失'
             name = '⚠ ' + name
@@ -4089,12 +4132,40 @@ class App:
         self._refresh_feedback_class_buttons()
         self._show_feedback_rows()
 
+    def _feedback_filtered_entries(self, name: str) -> list[dict]:
+        rows = self._feedback_entries_for_class(name)
+        terms = [t for t in self.feedback_query.get().strip().casefold().split()
+                 if t]
+        if not terms:
+            return rows
+        matched: list[dict] = []
+        for entry in rows:
+            parts = [
+                str(entry.get('class') or ''),
+                str(entry.get('title') or ''),
+                str(entry.get('lesson') or ''),
+                self._feedback_day(entry),
+            ]
+            for kind in COMPONENT_ORDER:
+                parts.append(feedback_component_name(entry, kind, flat=True))
+            if entry.get('missing'):
+                parts.append('缺失 暂时缺失')
+            haystack = ' '.join(parts).casefold()
+            if all(term in haystack for term in terms):
+                matched.append(entry)
+        return matched
+
+    def _on_feedback_query_changed(self) -> None:
+        if hasattr(self, 'feedback_tree') and self.feedback_items:
+            self._show_feedback_rows()
+
     def _show_feedback_rows(self) -> None:
-        """按班级筛选显示课次反馈；父行可展开成三个可选文件。"""
+        """按班级与关键词筛选显示课次反馈；父行可展开成三个可选文件。"""
 
         self.feedback_tree.delete(*self.feedback_tree.get_children())
         selected = self.feedback_active_class or '全部班级'
-        for entry in self._feedback_entries_for_class(selected):
+        rows = self._feedback_filtered_entries(selected)
+        for entry in rows:
             key = entry['key']
             checked = bool(self.feedback_checked.get(key))
             opts = self._feedback_check_cell(checked)
@@ -4116,6 +4187,12 @@ class App:
                     values=self._feedback_child_values(entry, kind),
                     tags=(self._feedback_row_tag(child_checked, child=True),),
                     **child_opts)
+        if not rows and self.feedback_items and self.feedback_query.get().strip():
+            self.feedback_empty_text.configure(
+                text='没有匹配的反馈 · 试试清空右上角筛选关键词')
+        elif not self.feedback_items:
+            self.feedback_empty_text.configure(
+                text='还没有反馈文件 · 连接登录态后点「列出反馈」')
         self._refresh_feedback_state()
         self._refresh_empty_states()
 
@@ -4236,9 +4313,9 @@ class App:
         self._refresh_feedback_state()
 
     def on_select_all_feedbacks(self) -> None:
-        """全选 / 取消当前班级里的所有文件。"""
+        """全选 / 取消当前可见列表里的所有文件。"""
 
-        rows = self._feedback_entries_for_class(
+        rows = self._feedback_filtered_entries(
             self.feedback_active_class or '全部班级')
         all_selected = bool(rows) and all(
             self._feedback_file_selected(entry['key'], kind)
@@ -4298,7 +4375,7 @@ class App:
         unselected = sum(
             len(set(COMPONENT_ORDER) - set(bundle['selected']))
             for bundle in prepared)
-        initial = default_export_folder()
+        initial = load_export_dir('feedback')
         initial_dir = initial if initial.is_dir() else Path.home()
         chosen = filedialog.askdirectory(
             title='选择反馈文件保存位置', initialdir=str(initial_dir),
@@ -4307,6 +4384,7 @@ class App:
             self.status.set('已取消：未选择保存位置。')
             return
         out_root = Path(chosen)
+        save_export_dir('feedback', out_root)
         self.cancel_event = threading.Event()
         self._busy_kind = 'feedback'
         self.set_busy(True)
@@ -4804,9 +4882,10 @@ class App:
             '窗口放不下的班收进右侧「更多」里，点「更多」按学期分组选择；'
             '勾选别的班不会丢掉已经勾好的课。\n\n'
             '5. 点「导出所选板书」时只导出勾选项，未勾选会被拦截，不会回退为'
-            '全量导出；随后弹出保存位置。PDF 命名为「班级＋板书」，'
-            '勾选「归入文件夹」时按班级保存。'
-            '排序可选「按上课顺序」或「按板书类型」。\n\n'
+            '全量导出；随后弹出保存位置（自动记住上次目录）。PDF 文件名与课堂名'
+            '一致，勾选「按班级归入文件夹」时按班级子目录保存。'
+            '支持右上角关键词筛选快速定位课堂；排序可选「按上课顺序」或'
+            '「按板书类型」。\n\n'
             '6. 导出时右下角弹出进度卡片：总百分比、当前第几节、当前课堂的'
             '第几页、已用时间和预计剩余时间，旁边有「取消」。完成后显示'
             '「100%」并自动收起；失败或取消也会停留几秒说明原因后自动收起。'
@@ -4816,9 +4895,11 @@ class App:
             '查看；导出结束或出错时会自动展开。反馈日志在反馈页底部。\n\n'
             '【反馈文件导出】\n\n'
             '连上登录态后自动列出所选时间段的课堂和作业，按班级分组并按时间'
-            '排序。勾选后点「导出所选反馈」：课堂生成与爱问云「历史课堂权限」'
-            '一致的学生统计 CSV，作业生成原有成绩明细 CSV。'
-            '文件名以「班级第几次反馈」开头，勾选「归入文件夹」时按课次保存。'
+            '降序排列，支持右上角关键词筛选（可搜班级、课次、日期、专题或'
+            '「缺失」）。勾选后点「导出所选反馈」：历史课堂权限生成与平台一致'
+            '的「<课堂名>统计报告.csv」，作业生成「<班级>-课前预习-专题X.csv」'
+            '与「<班级>-课后巩固-专题X.csv」；默认直接保存至所选目录（自动记住'
+            '上次目录），勾选「按课次归入文件夹」时按「<班级>第N次反馈」归档。'
             '课堂 CSV 包含出勤、学习/直播/互动时长、签到、随堂测、积分、举手、'
             '观看历史课堂、进入/离开时间等字段。\n\n'
             '安全说明：token / 密码只在本进程内存中使用，不写日志、不落盘；'

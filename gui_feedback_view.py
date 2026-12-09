@@ -17,7 +17,7 @@ def build_feedback_view(app, content, *, font, progress_panel, log_panel):
     ttk.Label(feedback_head, text='反馈文件导出',
               style='Section.TLabel').pack(side=LEFT)
     ttk.Label(feedback_head,
-              text='展开课次选文件 · 按班级和课次归档',
+              text='展开课次选文件 · 勾选即导，可选按课次归入文件夹',
               style='Muted.TLabel').pack(side=LEFT, anchor='s',
                                          padx=(app.px(12), 0),
                                          pady=(0, app.px(4)))
@@ -111,6 +111,15 @@ def build_feedback_view(app, content, *, font, progress_panel, log_panel):
         feedback_list_head, text='全选', style='Quiet.TButton',
         command=app.on_select_all_feedbacks, state='disabled')
     app.feedback_select_button.pack(side=RIGHT, padx=(app.px(8), 0))
+    app.feedback_query_clear = ttk.Button(
+        feedback_list_head, text='×', style='Quiet.TButton', width=2,
+        command=lambda: app.feedback_query.set(''))
+    app.feedback_query_clear.pack(side=RIGHT, padx=(app.px(2), app.px(4)))
+    app.feedback_query_entry = ttk.Entry(
+        feedback_list_head, textvariable=app.feedback_query, width=18)
+    app.feedback_query_entry.pack(side=RIGHT, padx=(app.px(6), 0))
+    ttk.Label(feedback_list_head, text='筛选',
+              style='Muted.TLabel').pack(side=RIGHT, padx=(app.px(8), 0))
 
     feedback.rowconfigure(3, weight=1)
     app.feedback_tree_wrap = tk.Frame(feedback, bg=palette['CARD'], bd=0,
@@ -183,7 +192,7 @@ def build_feedback_view(app, content, *, font, progress_panel, log_panel):
         feedback_row, text='导出所选反馈', style='Primary.TButton',
         command=app.on_export_feedbacks, state='disabled')
     app.feedback_export_button.pack(side=RIGHT)
-    app._check(feedback_row, '归入文件夹', app.feedback_export_folder).pack(
+    app._check(feedback_row, '按课次归入文件夹', app.feedback_export_folder).pack(
         side=RIGHT, padx=(app.px(8), app.px(12)))
 
     app.feedback_log = log_panel(

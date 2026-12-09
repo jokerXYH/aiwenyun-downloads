@@ -353,5 +353,28 @@ class MacLaunchTests(unittest.TestCase):
         restore.assert_called_once_with(Path('/Applications/AiCloud.app'))
 
 
+class PreferencesTests(unittest.TestCase):
+    def test_export_dir_and_bool_preferences(self):
+        import os
+        import tempfile
+        import config
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            saved_dir = root / 'my_boards'
+            saved_dir.mkdir()
+            with patch.dict(os.environ, {config.SETTINGS_DIR_ENV: str(root)}):
+                self.assertFalse(config.load_ui_bool('board_export_folder', False))
+                config.save_ui_bool('board_export_folder', True)
+                self.assertTrue(config.load_ui_bool('board_export_folder', False))
+
+                config.save_export_dir('board', saved_dir)
+                self.assertEqual(config.load_export_dir('board'), saved_dir)
+
+                saved_dir.rmdir()
+                self.assertEqual(config.load_export_dir('board'),
+                                 config.default_export_folder())
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

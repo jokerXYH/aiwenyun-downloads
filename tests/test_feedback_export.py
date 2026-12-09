@@ -421,6 +421,32 @@ class BundleExportTests(unittest.TestCase):
             self.assertEqual(result['files'][0]['unselected'],
                              ['上一节课课后巩固作业'])
 
+    def test_folder_mode_uses_2315_filenames(self):
+        bundles = build_feedback_bundles(
+            [make_history(11)],
+            [make_homework(11, PREVIEW), make_homework(10, CONSOLIDATION)])
+        with tempfile.TemporaryDirectory() as directory:
+            flat_out = Path(directory) / 'flat'
+            export_feedback_bundles(
+                FakeSession(), bundles, flat_out, folder_mode=False)
+            self.assertTrue(
+                (flat_out / '26秋7MA+31-课前预习-专题十一.csv').is_file())
+            self.assertTrue(
+                (flat_out / '26秋7MA+31-课后巩固-专题十.csv').is_file())
+            self.assertTrue(
+                (flat_out / '26秋7MA+31（数形许）-11统计报告.csv').is_file())
+
+            folder_out = Path(directory) / 'folder'
+            export_feedback_bundles(
+                FakeSession(), bundles, folder_out, folder_mode=True)
+            sub = folder_out / '26秋7MA+31第11次反馈'
+            self.assertTrue(
+                (sub / '26秋7MA+31-课前预习-专题十一.csv').is_file())
+            self.assertTrue(
+                (sub / '26秋7MA+31-课后巩固-专题十.csv').is_file())
+            self.assertTrue(
+                (sub / '26秋7MA+31（数形许）-11统计报告.csv').is_file())
+
 
 class FormatTests(unittest.TestCase):
     def test_header_matches_attachment(self):

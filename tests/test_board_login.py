@@ -282,6 +282,35 @@ class ClassGroupingTests(unittest.TestCase):
                          {'2026027MA+31', '杂项_未分类'})
         self.assertEqual(result['failed'], [])
 
+    def test_export_class_folder_mode_uses_classroom_filename(self):
+        import tempfile
+        import banshu_export as be
+
+        record = {
+            'shortDesc': '26秋7MA+31（数形许）-11',
+            'fileId': 'f1',
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(be, 'bs_manifest',
+                              return_value=({'pages': []}, 'https://x/')), \
+                 patch.object(be, 'collect_pages', return_value=[{'n': '1'}]), \
+                 patch.object(be, 'order_pages', return_value=[{'n': '1'}]), \
+                 patch.object(be, 'prepare_page_streams', return_value=[object()]), \
+                 patch.object(be, 'build_pdf_pages', return_value=(b'%PDF-1.4', {})), \
+                 patch.object(be, 'validate_pdf', return_value=True):
+                flat_pdf = be.export_class(
+                    object(), record, root / 'flat', 'time',
+                    group_name='26秋7MA+31', folder_mode=False)
+                folder_pdf = be.export_class(
+                    object(), record, root / 'folder', 'time',
+                    group_name='26秋7MA+31', folder_mode=True)
+            self.assertEqual(flat_pdf,
+                             root / 'flat' / '26秋7MA+31（数形许）-11.pdf')
+            self.assertEqual(folder_pdf,
+                             root / 'folder' / '26秋7MA+31'
+                             / '26秋7MA+31（数形许）-11.pdf')
+
     def test_extract_class_names_from_common_payloads(self):
         payload = {
             'code': 0,

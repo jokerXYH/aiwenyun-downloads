@@ -1282,8 +1282,8 @@ def export_feedback_bundles(session: ApiSession,
     groups: dict[str, list[str]] = {}
     files: list[dict] = []
     failed: list[dict] = []
-    by_class_lesson = folder_mode is not None
-    class_dirs = {} if flat or by_class_lesson else _feedback_class_dirs(
+    use_flat_names = flat or (folder_mode is not None)
+    class_dirs = {} if use_flat_names else _feedback_class_dirs(
         out_root, {str(bundle.get('class') or '未分类')
                    for bundle in ordered})
 
@@ -1302,7 +1302,7 @@ def export_feedback_bundles(session: ApiSession,
                 stem = _feedback_export_stem(bundle)
                 if folder.name.casefold() != stem.casefold():
                     folder /= stem
-            elif not flat and not by_class_lesson:
+            elif not use_flat_names:
                 folder = class_dirs[class_name] / sanitize(title)
                 folder.mkdir(parents=True, exist_ok=True)
                 _clean_bundle_folder(folder, bundle)
@@ -1328,23 +1328,19 @@ def export_feedback_bundles(session: ApiSession,
                     continue
                 try:
                     name = feedback_component_name(
-                        bundle, kind, flat=flat, by_class_lesson=by_class_lesson)
+                        bundle, kind, flat=use_flat_names)
                     path = folder / name
                     if kind == HISTORY:
                         rows = fetch_feedback_rows(
                             session, item, class_name,
                             cancel_event=cancel_event,
                             teacher_name=teacher_name)
-                        if by_class_lesson:
-                            path, count = _write_unique_csv(
-                                path, write_feedback_csv, rows)
-                        else:
-                            count = write_feedback_csv(path, rows)
+                        count = write_feedback_csv(path, rows)
                     else:
                         data = fetch_scores(session, str(
                             item.get('zuoyeId') or item.get('id') or ''))
                         students = data.get('students') or []
-                        if flat or by_class_lesson:
+                        if use_flat_names:
                             path, count = _write_unique_csv(
                                 path, write_homework_csv, item, students)
                         else:

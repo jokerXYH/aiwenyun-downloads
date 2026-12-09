@@ -16,7 +16,7 @@ def build_board_view(app, content, *, font, progress_panel, log_panel):
     ttk.Label(board_head, text='板书导出',
               style='Section.TLabel').pack(side=LEFT)
     ttk.Label(board_head,
-              text='按学期+班级分组 · 只导出所选板书',
+              text='按学期+班级分组 · 文件名与课堂名一致 · 只导出所选板书',
               style='Muted.TLabel').pack(side=LEFT, anchor='s',
                                          padx=(app.px(12), 0),
                                          pady=(0, app.px(4)))
@@ -143,6 +143,15 @@ def build_board_view(app, content, *, font, progress_panel, log_panel):
                                         command=app.on_select_all_boards,
                                         state='disabled')
     app.select_all_button.pack(side=RIGHT, padx=(app.px(8), 0))
+    app.board_query_clear = ttk.Button(
+        list_head, text='×', style='Quiet.TButton', width=2,
+        command=lambda: app.board_query.set(''))
+    app.board_query_clear.pack(side=RIGHT, padx=(app.px(2), app.px(4)))
+    app.board_query_entry = ttk.Entry(
+        list_head, textvariable=app.board_query, width=16)
+    app.board_query_entry.pack(side=RIGHT, padx=(app.px(6), 0))
+    ttk.Label(list_head, text='筛选',
+              style='Muted.TLabel').pack(side=RIGHT, padx=(app.px(8), 0))
 
     # 班级做成横排按钮：按钮上带学期（26秋7MAA12），窗口放不下时
     # 多余的收进「更多」菜单，不再固定只显示 8 个。
@@ -212,7 +221,7 @@ def build_board_view(app, content, *, font, progress_panel, log_panel):
         board_row, text='导出所选板书', style='Primary.TButton',
         command=app.on_export_boards, state='disabled')
     app.board_all_button.pack(side=RIGHT)
-    app._check(board_row, '归入文件夹', app.board_export_folder).pack(
+    app._check(board_row, '按班级归入文件夹', app.board_export_folder).pack(
         side=RIGHT, padx=(app.px(8), app.px(12)))
 
     app.board_log = log_panel(

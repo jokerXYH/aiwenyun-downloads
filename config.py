@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 APP_NAME = '爱问云集成工具'
-APP_VERSION = '2.4.0'
+APP_VERSION = '2.4.1'
 # 爱问云客户端资源版本/完整版本：登录请求头与设备信息共用。
 # 客户端升级后可在这里更新，也可用环境变量临时覆盖，避免直接改代码。
 CLIENT_VERSION = (
@@ -229,6 +229,42 @@ def load_ui_theme(default: str = 'light') -> str:
 def save_ui_theme(theme: str) -> None:
     payload = load_settings()
     payload['theme'] = str(theme or 'light')
+    save_settings(payload)
+
+
+def load_ui_bool(key: str, default: bool = False) -> bool:
+    value = load_settings().get(key)
+    if isinstance(value, bool):
+        return value
+    return default
+
+
+def save_ui_bool(key: str, value: bool) -> None:
+    payload = load_settings()
+    payload[str(key)] = bool(value)
+    save_settings(payload)
+
+
+def load_export_dir(key: str) -> Path:
+    """读取上次保存目录；未记录或目录已删除时回退到默认桌面目录。"""
+
+    dirs = load_settings().get('export_dirs')
+    if isinstance(dirs, dict):
+        raw = str(dirs.get(key) or '').strip()
+        if raw:
+            candidate = Path(raw)
+            if candidate.is_dir():
+                return candidate
+    return default_export_folder()
+
+
+def save_export_dir(key: str, path: Path) -> None:
+    payload = load_settings()
+    dirs = payload.get('export_dirs')
+    if not isinstance(dirs, dict):
+        dirs = {}
+    dirs[str(key)] = str(Path(path))
+    payload['export_dirs'] = dirs
     save_settings(payload)
 
 
