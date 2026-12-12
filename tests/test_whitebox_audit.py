@@ -1432,8 +1432,8 @@ class BanshuBranchTests(unittest.TestCase):
     def test_collect_and_order_pages(self):
         manifest = {
             'cmds': [
-                [0, 0, 1, 0, 'a', 100, '1.png', 0],
-                [0, 0, 1, 0, 'a', 100, 'x.txt', 0],
+                [0, 215, 1, 0, 'a', 100, '1.png', 450],
+                [0, 215, 1, 0, 'a', 100, 'x.txt', 0],
                 'bad',
             ],
             'coursewares': [
@@ -1443,20 +1443,21 @@ class BanshuBranchTests(unittest.TestCase):
             ],
             'smallboards': [
                 {'a': '3.png', 'BsTime': 300, 'b': ['4.png', 'x']},
+                {'bs': [{'path': '5.png', 'BsTime': 200}]},
                 'bad',
             ],
         }
         pages = banshu_export.collect_pages(manifest)
         self.assertEqual([page['file'] for page in pages],
-                         ['1.png', '2.jpg', '3.png', '4.png'])
+                         ['1.png', '2.jpg', '3.png', '4.png', '5.png'])
         self.assertEqual(banshu_export.collect_pages(None), [])
         self.assertEqual(banshu_export.collect_pages({'cmds': 'bad'}),
                          [])
         ordered = banshu_export.order_pages(pages, 'type')
         self.assertEqual([page['kind'] for page in ordered],
-                         ['board', 'small', 'small', 'annotate'])
-        self.assertEqual(banshu_export.order_pages(pages, 'time')[0]['time'],
-                         100)
+                         ['board', 'small', 'small', 'small', 'annotate'])
+        self.assertEqual([p['file'] for p in banshu_export.order_pages(pages, 'time')],
+                         ['2.jpg', '5.png', '3.png', '4.png', '1.png'])
 
     def test_fetch_records_guards_and_cap(self):
         class Session:
@@ -1547,7 +1548,7 @@ class BanshuBranchTests(unittest.TestCase):
 
     def test_export_class_and_records(self):
         record = {'shortDesc': 'A-1', 'fileId': 'f1'}
-        manifest = {'cmds': [[0, 0, 1, 0, 'a', 1, '1.png', 0]]}
+        manifest = {'cmds': [[0, 215, 1, 0, 'a', 1, '1.png', 0]]}
         page = banshu_export.PdfPage(
             '1.png', 1, 1, __import__('zlib').compress(b'\x00\x00\x00'))
         with tempfile.TemporaryDirectory() as tmp:

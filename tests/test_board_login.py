@@ -586,7 +586,7 @@ class PageOrderTests(unittest.TestCase):
     def test_time_order(self):
         pages = order_pages(collect_pages(self.MANIFEST), 'time')
         self.assertEqual([p['time'] for p in pages],
-                         [146902, 148753, 300000, 900000])
+                         [19558, 55485, 300000, 900000])
 
     def test_type_order(self):
         pages = order_pages(collect_pages(self.MANIFEST), 'type')

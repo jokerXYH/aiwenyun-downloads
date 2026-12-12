@@ -1159,12 +1159,13 @@ def collect_pages(manifest: dict) -> list[dict]:
     if not isinstance(cmds, list):
         cmds = []
     for seq, cmd in enumerate(cmds):
-        # cmds 页: [0, 215, 页号, 0, "attach1", 时间ms, "1.png", 字节?]
-        if isinstance(cmd, list) and len(cmd) >= 7 and isinstance(cmd[6], str):
+        # cmds 页: [0, 215, 页号, 0, "attach1", ..., "1.png", 创建时间ms]
+        if (isinstance(cmd, list) and len(cmd) >= 7 and cmd[1] == 215
+                and isinstance(cmd[6], str)):
             name = cmd[6]
             if not name.lower().endswith(IMAGE_EXT):
                 continue
-            stamp = cmd[5] if isinstance(cmd[5], (int, float)) else 0
+            stamp = cmd[7] if len(cmd) > 7 else 0
             pages.append({'kind': 'board', 'time': stamp, 'file': name,
                           'pageno': seq + 1, 'cw': 0, 'seq': seq})
 
@@ -1192,7 +1193,16 @@ def collect_pages(manifest: dict) -> list[dict]:
     if not isinstance(smallboards, list):
         smallboards = []
     for seq, small in enumerate(smallboards):
-        # 小黑板条目结构未见实例，按含图片字段兜底解析
+        entries = small.get('bs') if isinstance(small, dict) else None
+        if isinstance(entries, list) and entries and isinstance(entries[0], dict):
+            for item in entries:
+                if not isinstance(item, dict):
+                    continue
+                name = item.get('path')
+                if isinstance(name, str) and name.lower().endswith(IMAGE_EXT):
+                    pages.append({'kind': 'small', 'time': item.get('BsTime') or 0,
+                                  'file': name, 'pageno': 0, 'cw': 0, 'seq': seq})
+            continue
         names = []
         if isinstance(small, dict):
             for value in small.values():
@@ -1225,7 +1235,13 @@ def order_pages(pages: list[dict], sort_mode: str) -> list[dict]:
     if sort_mode == 'type':
         return sorted(pages, key=lambda p: (KIND_ORDER.get(p['kind'], 9),
                                             p['cw'], p['pageno'], p['time']))
-    return sorted(pages, key=lambda p: (p['time'], p['seq']))
+    def creation_time(page: dict) -> int:
+        try:
+            return int(page['time'] or 0)
+        except (TypeError, ValueError, OverflowError):
+            return 0
+
+    return sorted(pages, key=creation_time)
 
 
 # ---------------------------------------------------------------- 图像获取

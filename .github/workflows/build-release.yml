@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release tag, e.g. v2.4.1'
+        description: 'Release tag, e.g. v2.4.2'
         required: true
-        default: 'v2.4.1'
+        default: 'v2.4.2'
   push:
     tags:
       - 'v*'
@@ -175,7 +175,7 @@ jobs:
             echo "creating draft release $tag"
             gh release create "$tag" --draft \
               --title "爱问云集成工具 $tag" \
-              --notes "Windows 一键更新、macOS 构建脚本修复。"
+              --notes "修复按讲课顺序导出时普通板书与课件批注错位的问题，补齐小黑板逐页时间。旧版 PDF 如有错序，请更新后重新导出。"
             release_id="$(gh api "repos/$REPO/releases?per_page=100" \
               --jq ".[] | select(.tag_name == \"$tag\") | .id" | head -n1)"
           fi
@@ -202,4 +202,4 @@ jobs:
           done
           gh release edit "$tag" --draft=false \
             --title "爱问云集成工具 $tag" \
-            --notes "Windows 一键更新、macOS 构建脚本修复。"
+            --notes "修复按讲课顺序导出时普通板书与课件批注错位的问题，补齐小黑板逐页时间。旧版 PDF 如有错序，请更新后重新导出。"
