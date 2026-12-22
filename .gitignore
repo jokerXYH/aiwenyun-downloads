@@ -6,4 +6,6 @@ build/
 dist/
 *.spec
 .preview/
+.grading_work/
+grading/build_tmp/
 .DS_Store

@@ -1,0 +1,63 @@
+{
+  "zuoyeId": "000000000000000000000001",
+  "title": "【数·课后巩固】专题十五",
+  "students": [
+    {
+      "studentId": 10000001,
+      "studentName": "10001示例学生A",
+      "traffic_light": "green",
+      "confidence": "high",
+      "skip": false,
+      "hold_reason": "",
+      "grade": "-",
+      "needs_revision": false,
+      "coord_space": "prepped",
+      "comment": "第2题：审题不清，注意是由AB∥CD推出∠1=∠2，重新核对各选项中的截线与被截线。\n第3题：第2、4、6空推理依据有误，分清同旁内角、同位角及等量代换的条件。\n第4题：(1)判定与性质写反且缺过渡步。\n第5题：不能直接由AB∥PD跳步得出结论，结合∠1=∠2想想怎么先证另一组平行线。",
+      "questions": [
+        {"qid": "1", "verdict": "correct", "student_answer": "B", "note": ""},
+        {"qid": "2", "verdict": "wrong", "student_answer": "A", "note": "应选D"},
+        {"qid": "3", "verdict": "wrong", "student_answer": "6空错3空", "note": "错达一半判wrong"},
+        {"qid": "4(1)", "verdict": "half", "student_answer": "判定与性质写反", "note": "补正依据"},
+        {"qid": "4(2)", "verdict": "wrong", "student_answer": "空白未作答", "note": "仅写题号打叉"},
+        {"qid": "5", "verdict": "wrong", "student_answer": "跳步未证AE∥FP", "note": "应先证AE∥FP"}
+      ],
+      "stamps": [
+        {"qid": "1", "page": 1, "x_pct": 40, "y_pct": 6, "mark": "correct"},
+        {"qid": "2", "page": 1, "x_pct": 56, "y_pct": 22, "mark": "wrong"},
+        {"qid": "3", "page": 1, "x_pct": 55, "y_pct": 60, "mark": "wrong"},
+        {"qid": "4(1)", "page": 2, "x_pct": 58, "y_pct": 25, "mark": "half"},
+        {"qid": "4(2)", "page": 2, "x_pct": 22, "y_pct": 33, "mark": "wrong"},
+        {"qid": "5", "page": 2, "x_pct": 65, "y_pct": 66, "mark": "wrong"}
+      ],
+      "pen_strokes": [],
+      "page_transforms": [
+        {"page": 1, "rotate_deg": 0, "mirror": ""}
+      ]
+    },
+    {
+      "studentId": 10000002,
+      "studentName": "10002示例学生B",
+      "traffic_light": "red",
+      "confidence": "photo_bad",
+      "skip": true,
+      "hold_reason": "漏交第2页（第4、5题）",
+      "grade": "-",
+      "needs_revision": false,
+      "coord_space": "prepped",
+      "comment": "漏交第2页（第4、5题）；第1题应选B；第2题应选D。",
+      "questions": [
+        {"qid": "1", "verdict": "wrong", "student_answer": "C", "note": "应选B"},
+        {"qid": "2", "verdict": "wrong", "student_answer": "B", "note": "应选D"},
+        {"qid": "3", "verdict": "correct", "student_answer": "6空全对", "note": ""},
+        {"qid": "4(1)", "verdict": "missing", "student_answer": "漏交第2页", "note": "未拍到"},
+        {"qid": "4(2)", "verdict": "missing", "student_answer": "漏交第2页", "note": "未拍到"},
+        {"qid": "5", "verdict": "missing", "student_answer": "漏交第2页", "note": "未拍到"}
+      ],
+      "stamps": [
+        {"qid": "1", "page": 1, "x_pct": 43, "y_pct": 2, "mark": "wrong"},
+        {"qid": "2", "page": 1, "x_pct": 63, "y_pct": 22, "mark": "wrong"},
+        {"qid": "3", "page": 1, "x_pct": 55, "y_pct": 65, "mark": "correct"}
+      ]
+    }
+  ]
+}

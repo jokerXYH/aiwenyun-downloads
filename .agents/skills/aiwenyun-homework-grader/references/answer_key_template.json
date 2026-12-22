@@ -1,0 +1,57 @@
+{
+  "title": "【数·课后巩固】专题十五",
+  "homework_kind": "课后巩固",
+  "scope_note": "严格只批改本答案白名单列出的题目；预习作业只改题目前标有「（预习）」的题，答案未提及的课堂题/例题/拓展题一律忽略不改、不盖章。",
+  "skip_markers": ["（课堂）", "例题", "板书区"],
+  "default_grade": "-",
+  "default_needs_revision": false,
+  "grading_policy": {
+    "stamp_granularity": "每个小问 (1)(2) 各盖 1 个章；多空填空题整题盖 1 个章",
+    "multi_blank_rule": "全对判 correct；错 1 空起判 half；错达一半及以上判 wrong",
+    "minor_typo_rule": "解答/证明题主干思路与结论正确、仅轻微笔误时判 correct，在评语中提醒纠正",
+    "blank_rule": "必做小问未写，无论是否写了题号一律判 wrong（打叉）",
+    "messy_rule": "书写极乱找不到答案直接判 wrong，并在评语中说明",
+    "existing_red_pen_rule": "优先按铅笔原答判分；拿不定主意则批注后保存草稿（skip=true）留给老师验证",
+    "wrong_submission_or_missing_rule": "提交错误写明「提交错误」，漏交写明漏交页/题号；不勾选需要订正，保存草稿（skip=true）留给老师验证",
+    "comment_style": "错题号前缀包含 half 且归并大题号；全对固定只写「无」；真实老师口吻少敬语、禁用「请」字，只纠错不泄底，空白未写题不在评语单独强调，每道题单独换行（第X题：...）"
+  },
+  "questions": [
+    {
+      "qid": "1",
+      "type": "choice",
+      "answer": "B",
+      "rubric": "选 B 判 correct，其它判 wrong"
+    },
+    {
+      "qid": "2",
+      "type": "choice",
+      "answer": "D",
+      "rubric": "选 D 判 correct，其它判 wrong"
+    },
+    {
+      "qid": "3",
+      "type": "fill_proof",
+      "answer": [
+        "EF",
+        "同旁内角互补，两直线平行",
+        "两直线平行，同位角相等",
+        "同位角相等，两直线平行",
+        "两直线平行，内错角相等",
+        "等量代换"
+      ],
+      "rubric": "共 6 空，整题盖 1 个章；全对判 correct，错 1~2 空判 half，错 3 空及以上判 wrong"
+    },
+    {
+      "qid": "4(1)",
+      "type": "proof",
+      "answer": "证明 DH∥AC",
+      "rubric": "独立盖 1 个章；主干逻辑正确仅轻微笔误判 correct 并评语提醒"
+    },
+    {
+      "qid": "4(2)",
+      "type": "calculation",
+      "answer": "147°",
+      "rubric": "独立盖 1 个章；空白未作答直接判 wrong"
+    }
+  ]
+}

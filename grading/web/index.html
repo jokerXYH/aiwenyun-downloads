@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>改作业 · 爱问云本地批改工作台</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app-shell home">
+    <!-- 顶部全局工具栏 -->
+    <header class="topbar" role="banner">
+      <div class="topbar-left">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 8H9v20h18v-8M14 17l4 4L29 9"/></g></svg>
+          <h1>作业批改</h1>
+          <span class="brand-sub">爱问云本地工作台</span>
+        </div>
+        <span id="conn-badge" class="status-pill status-loading" role="status">正在连接爱问云…</span>
+      </div>
+
+          <div class="side-hw-bar">
+            <button type="button" id="btn-back-hw" class="btn-link">← 作业列表</button>
+            <div class="side-hw-title" id="cur-hw-title">--</div>
+            <div class="side-hw-actions">
+              <button type="button" id="btn-manage-answer" class="btn-xs" title="查看、保存本作业答案或从答案 PDF 自动提取">标准答案</button>
+              <button type="button" id="btn-ai-grade-all" class="btn-xs"  title="选择模型并批改本班">AI 批改</button>
+              <button type="button" id="btn-repull" class="btn-xs" title="重新从爱问云拉取最新提交">更新原图</button>
+            </div>
+          </div>
+      <div class="topbar-right">
+        <button type="button" id="btn-answer-lib" class="btn btn-secondary" title="管理本地已存答案与答案 PDF 库">答案库</button>
+        <button type="button" id="btn-ai-settings" class="btn btn-secondary" title="配置 Antigravity 反重力模型与其他引擎"><span id="ai-provider-label">--</span></button>
+        <button type="button" id="btn-sync" class="btn btn-secondary">刷新</button>
+        <details class="more"><summary aria-label="更多设置">更多 <span aria-hidden="true">⌄</span></summary><div class="more-menu">
+        <button id="account" class="btn btn-secondary">登录方式</button>
+        <button type="button" id="btn-cache" class="btn btn-ghost">缓存 <span id="cache-mb">--</span> MB</button>
+        <button type="button" id="btn-shutdown" class="btn btn-ghost-danger" title="关闭后台服务并退出">退出服务</button></div></details>
+      </div>
+    </header>
+
+    <section class="job hidden" id="job" aria-label="批改进度">
+      <div class="job-line">
+        <button id="job-expand" aria-expanded="true" aria-controls="job-detail">正在批改</button>
+        <div class="job-track" role="progressbar" aria-label="已完成批改步骤" aria-valuemin="0" aria-valuemax="100"><div id="job-fill"></div></div>
+        <strong id="job-pct"></strong><time id="job-time"></time>
+        <span id="job-count" role="status"></span>
+        <button class="btn-xs" id="job-stop">取消批改</button>
+        <button class="btn-xs hidden" id="job-result">查看结果</button>
+        <button class="btn-icon hidden" id="job-close" aria-label="收起完成通知">×</button>
+      </div>
+      <div id="job-detail"></div>
+    </section>
+    <div class="workspace">
+      <!-- 左栏：作业框 / 学生队列 -->
+      <aside class="sidebar" aria-label="作业与学生导航">
+        <!-- 视图 A：作业框分类列表 -->
+        <div id="pane-hw-list" class="side-pane">
+          <div class="side-head">
+            <h2>我的作业</h2>
+            <span id="hw-count" class="muted-num">0 个</span>
+          </div>
+      <div class="topbar-center">
+        <label class="sr-only" for="filter-group">选择班级</label>
+        <select id="filter-group" class="select-compact" aria-label="按班级筛选">
+          <option value="">全部班级</option>
+        </select>
+        <div class="seg-group" role="group" aria-label="按作业类型筛选">
+          <button type="button" class="seg-btn active" data-kind="">全部</button>
+          <button type="button" class="seg-btn" data-kind="课后巩固">课后巩固</button>
+          <button type="button" class="seg-btn" data-kind="课前预习">课前预习</button>
+        </div>
+        <label class="chk-inline">
+          <input type="checkbox" id="chk-show-all" />
+          <span>显示已完成</span>
+        </label>
+      </div>
+
+          <div id="hw-list" class="scroll-list" role="list"></div>
+        </div>
+
+        <!-- 视图 B：当前作业框学生队列 -->
+        <div id="pane-stu-list" class="side-pane hidden">
+          <div class="side-hw-note hidden" id="cur-hw-note"></div>
+          <div id="cur-hw-answer-bar" class="ans-status-bar hidden"></div>
+
+          <div class="filter-pills" id="stu-filters" role="group" aria-label="按学生状态筛选">
+            <button type="button" class="pill active" data-filter="all">全部 <b id="cnt-all">0</b></button>
+            <button type="button" class="pill pill-red" data-filter="hold">复核 <b id="cnt-hold">0</b></button>
+            <button type="button" class="pill pill-green" data-filter="ready">待交 <b id="cnt-ready">0</b></button>
+            <button type="button" class="pill pill-done" data-filter="done">已交 <b id="cnt-done">0</b></button>
+          </div>
+
+          <div class="search-box">
+            <input type="search" id="stu-search" placeholder="搜学生姓名或学号…" aria-label="搜索学生" />
+          </div>
+
+          <div class="review-tools"><button id="risk" class="btn-xs">逐题复核</button><button id="compare" class="btn-xs">同题对照</button></div>
+          <div id="progress"></div>
+          <div id="stu-list" class="scroll-list" role="list"></div>
+
+          <div class="side-footer">
+            <button type="button" id="btn-batch-submit" class="btn btn-primary btn-block">
+              批量提交可放行 (<span id="batch-ready-num">0</span> 人)
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 中栏：高清照片审阅画布 -->
+      <main class="viewer" aria-label="作业照片审阅区">
+        <div class="viewer-bar">
+          <div class="viewer-bar-left" id="page-tabs" role="tablist" aria-label="作业页码"></div>
+          <div class="viewer-bar-mid">
+            <div class="seg-group" role="group" aria-label="图片视图模式">
+              <button type="button" class="seg-btn active" data-imgmode="preview">批注预演</button>
+              <button type="button" class="seg-btn" data-imgmode="raw">高清原图</button>
+            </div>
+            <button type="button" id="btn-rotate-page" class="btn-xs" title="将当前页顺时针旋转 90°（用于拍倒/拍横）">↻ 旋转90°</button>
+            <span id="stamp-pick-hint" class="pick-hint hidden">点击图片放置第 <b id="pick-qid"></b> 题印章（Esc 取消）</span>
+          </div>
+          <div class="viewer-bar-right">
+            <button type="button" id="btn-zoom-out" class="btn-icon" aria-label="缩小">−</button>
+            <span id="zoom-label" class="zoom-val">100%</span>
+            <button type="button" id="btn-zoom-in" class="btn-icon" aria-label="放大">+</button>
+            <button type="button" id="btn-zoom-fit" class="btn-xs">适应</button>
+          </div>
+        </div>
+
+        <div id="canvas-stage" class="canvas-stage">
+          <div id="empty-stage" class="empty-state">
+            <div class="empty-icon" aria-hidden="true">✓</div>
+            <h3>从左侧选择一份作业</h3>
+            <p>拉取原图　→　确认答案　→　AI 批改　→　复核后提交</p>
+          </div>
+          <div id="photo-wrap" class="photo-wrap hidden"></div>
+        </div>
+      </main>
+
+      <!-- 右栏：极速批改控制面板 -->
+      <section class="inspector" aria-label="批改与提交控制面板">
+        <div id="inspector-empty" class="empty-state empty-compact">
+          <p>选择左侧学生查看每题判分、印章与评语。</p>
+        </div>
+
+        <div id="inspector-body" class="inspector-body hidden">
+          <!-- 学生头部与总分卡 -->
+          <div class="stu-header">
+            <div>
+              <div class="stu-name-row">
+                <h2 id="insp-name">--</h2>
+                <span id="insp-status-badge" class="badge"></span>
+              </div>
+              <div class="stu-meta" id="insp-meta"></div>
+            </div>
+            <div class="score-box">
+              <div class="score-big" id="insp-score-big">--</div>
+              <div class="score-counts" id="insp-counts">0对 · 0半 · 0错</div>
+            </div>
+          </div>
+
+          <!-- 留师验证 / 跳过开关 -->
+          <div id="hold-banner" class="hold-box">
+            <label class="hold-toggle">
+              <input type="checkbox" id="f-skip" />
+              <span><strong>待复核</strong> · 暂不提交</span>
+            </label>
+            <input type="text" id="f-hold-reason" class="input-sm hidden" placeholder="填写留师验证原因（如：漏交第2页 / 已有红笔痕迹）" />
+          </div>
+
+          <!-- 逐题一键判分 -->
+          <div class="panel-block">
+            <div class="block-head">
+              <h3>逐题判分</h3>
+              <div class="block-tools">
+                <button type="button" id="btn-ai-regrade-one" class="btn-xs" title="调用 AI 引擎重新批改此人">单人重批</button>
+                <button type="button" id="template" class="btn-xs" title="将本份已核对的位置用于同一份作业的后续批改">用作模板</button>
+                <button type="button" id="btn-add-q" class="btn-xs">＋ 补题</button>
+              </div>
+            </div>
+            <div id="q-list" class="q-list"></div>
+          </div>
+
+          <!-- 评语编辑 -->
+          <div class="panel-block">
+            <div class="block-head">
+              <h3>评语</h3>
+              <div class="block-tools">
+                <button type="button" id="btn-rebuild-prefix" class="btn-xs">更新题号</button>
+                <button type="button" id="btn-all-ok" class="btn-xs">全部判对</button>
+              </div>
+            </div>
+            <textarea id="f-comment" class="comment-area" rows="5" placeholder="输入简明指错评语；全对时留空将自动拼为「本次作业的错题题号为：无」"></textarea>
+          </div>
+
+          <!-- 进阶微调行（分数覆写 / 评优 / 订正） -->
+          <div class="panel-block compact-controls">
+            <label>总分
+              <input type="number" id="f-score" class="input-num" min="0" max="100" />
+            </label>
+            <label>评优
+              <select id="f-grade" class="select-sm">
+                <option value="-">-（未评）</option>
+                <option value="优秀">优秀</option>
+                <option value="良好">良好</option>
+                <option value="不错">不错</option>
+                <option value="过关">过关</option>
+                <option value="努力">努力</option>
+              </select>
+            </label>
+            <label class="chk-inline">
+              <input type="checkbox" id="f-rev" />
+              <span>需要订正</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 底部吸底主操作栏 -->
+        <div id="inspector-footer" class="inspector-footer hidden">
+          <div class="dirty-row">
+            <span id="dirty-indicator" class="dirty-tip">已与本地草稿同步</span>
+            <span class="kbd-tip">快捷键：↑↓切人 · Ctrl+S保存</span>
+          </div>
+          <div class="footer-btns">
+            <button type="button" id="btn-save" class="btn btn-secondary">保存草稿</button>
+            <button type="button" id="btn-submit-one" class="btn btn-primary">提交此人</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 通用确认与任务弹窗 -->
+  <dialog id="modal-dialog" class="modal" aria-labelledby="modal-title">
+    <div class="modal-head">
+      <h3 id="modal-title">确认操作</h3>
+      <button type="button" id="modal-close" class="btn-icon" aria-label="关闭">×</button>
+    </div>
+    <div id="modal-body" class="modal-body"></div>
+    <div id="modal-foot" class="modal-foot"></div>
+  </dialog>
+
+  <!-- 轻量 Toast 提示 -->
+  <div id="toast-wrap" class="toast-wrap" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

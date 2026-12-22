@@ -1,0 +1,9 @@
+# 爱问云拍照作业 AI 批改依赖（与附属桌面工具依赖隔离）
+Pillow>=10.0
+opencv-python>=4.8
+numpy>=1.24
+sympy>=1.12
+certifi>=2024.2.2
+# 可选：当 --template-dir 传入空白 PDF 讲义时用于自动渲染页面
+PyMuPDF>=1.24
+pywin32>=306; sys_platform == "win32"
